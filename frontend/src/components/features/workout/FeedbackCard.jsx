@@ -52,11 +52,11 @@ const FeedbackCard = ({ recommendationId }) => {
   };
 
   return (
-    <div className="rounded-[2px] border border-[#161616] bg-[#EFECE5] p-6">
+    <div className="rounded-[2px] border border-[#161616] bg-[#EAE6DF] p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-[#D6D2C9] pb-3">
         <div>
           <div className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#5C5A55]">
-            Evaluation Log
+            Adherence Log
           </div>
           <h3 className="font-display text-2xl leading-none tracking-[0.03em] text-[#161616]">
             Plan Feedback
@@ -78,7 +78,7 @@ const FeedbackCard = ({ recommendationId }) => {
 
       {submitted ? (
         <div className="rounded-[2px] border border-[#1F4D3A] bg-[#E6EDE9] px-4 py-3 text-sm font-medium text-[#1F4D3A] tabular-nums">
-          Feedback saved locally ({rating}/5 rating, {difficulty.replace("_", " ")}).
+          Feedback recorded ({rating}/5 rating, {difficulty.replace("_", " ")}).
         </div>
       ) : (
         <div className="space-y-5">
@@ -97,7 +97,7 @@ const FeedbackCard = ({ recommendationId }) => {
                       type="button"
                       onClick={() => setRating(star)}
                       aria-label={`${star} star${star > 1 ? "s" : ""}`}
-                      className={`flex h-9 w-11 cursor-pointer items-center justify-center gap-1 rounded-[2px] border font-mono text-xs font-bold tabular-nums transition-colors ${
+                      className={`flex h-9 w-11 cursor-pointer items-center justify-center gap-1 rounded-[2px] border font-mono text-xs font-bold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A] ${
                         active
                           ? "border-[#1F4D3A] bg-[#E6EDE9] text-[#1F4D3A]"
                           : "border-[#D6D2C9] bg-[#F5F3EE] text-[#5C5A55] hover:border-[#161616]"
@@ -122,7 +122,7 @@ const FeedbackCard = ({ recommendationId }) => {
                     key={opt.value}
                     type="button"
                     onClick={() => setDifficulty(opt.value)}
-                    className={`cursor-pointer rounded-[2px] border px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] transition-colors ${
+                    className={`cursor-pointer rounded-[2px] border px-3 py-2 text-xs font-semibold uppercase tracking-[0.08em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A] ${
                       difficulty === opt.value
                         ? "border-[#161616] bg-[#161616] text-[#F5F3EE]"
                         : "border-[#D6D2C9] bg-[#F5F3EE] text-[#5C5A55] hover:border-[#161616] hover:text-[#161616]"
@@ -142,7 +142,7 @@ const FeedbackCard = ({ recommendationId }) => {
                 type="checkbox"
                 checked={completedWeek}
                 onChange={(e) => setCompletedWeek(e.target.checked)}
-                className="h-4 w-4 rounded-[2px] border border-[#D6D2C9] accent-[#1F4D3A]"
+                className="h-4 w-4 rounded-[2px] border border-[#D6D2C9] accent-[#1F4D3A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]"
               />
               Completed 1 or more weeks on this plan
             </label>
@@ -151,7 +151,7 @@ const FeedbackCard = ({ recommendationId }) => {
               type="button"
               disabled={submitting}
               onClick={handleSubmit}
-              className={`cursor-pointer rounded-[2px] border px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] transition-colors ${
+              className={`cursor-pointer rounded-[2px] border px-5 py-2.5 text-xs font-bold uppercase tracking-[0.14em] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A] ${
                 submitting
                   ? "cursor-not-allowed border-[#D6D2C9] bg-[#E3DFD6] text-[#5C5A55]"
                   : "border-[#1F4D3A] bg-[#1F4D3A] text-[#F5F3EE] hover:border-[#16382A] hover:bg-[#16382A]"

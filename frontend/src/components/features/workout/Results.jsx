@@ -11,42 +11,37 @@ const Results = ({ result, loading, onRunSample }) => {
 
   if (!result) {
     return (
-      <div className="rounded-[2px] border border-[#D6D2C9] bg-[#EFECE5] p-6 sm:p-8">
+      <div className="rounded-[2px] border border-[#D6D2C9] bg-[#EAE6DF] p-6 sm:p-8">
         <div className="mb-4 flex items-center justify-between border-b border-[#D6D2C9] pb-4">
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#5C5A55]">
-              Output Preview / Standby
-            </div>
-            <h2 className="font-display mt-1 text-3xl leading-none tracking-[0.03em] text-[#161616]">
-              Recommendation Sheet
-            </h2>
-          </div>
+          <h2 className="font-display text-3xl leading-none tracking-[0.03em] text-[#161616]">
+            Recommendation Sheet
+          </h2>
           <span className="rounded-[2px] border border-[#D6D2C9] bg-[#F5F3EE] px-2.5 py-1 font-mono text-[11px] uppercase tracking-[0.1em] text-[#5C5A55]">
-            Awaiting Input
+            Ready
           </span>
         </div>
 
-        <p className="mb-6 text-sm leading-relaxed text-[#5C5A55]">
-          Submit your parameters on the left or run the sample profile to inspect a complete 7-day training split and gram-portioned daily meal plan.
+        <p className="mb-5 text-sm leading-relaxed text-[#5C5A55]">
+          Submit your measurements and schedule on the left, or load the sample profile to inspect a complete 7-day split and gram-portioned meal plan.
         </p>
 
-        <div className="mb-6 divide-y divide-[#D6D2C9] border border-[#D6D2C9] bg-[#F5F3EE]">
-          <div className="flex gap-4 px-4 py-3 text-sm">
-            <span className="font-mono text-xs font-bold text-[#1F4D3A]">01</span>
+        <div className="mb-6 divide-y divide-[#D6D2C9] border border-[#D6D2C9] bg-[#F5F3EE] text-sm">
+          <div className="flex items-baseline gap-4 px-4 py-3">
+            <span className="font-mono text-xs font-bold text-[#1F4D3A] tabular-nums">01</span>
             <span className="text-[#161616]">
-              RandomForest classifier selects one of 12 workout schedules using BMI, age, training days, equipment, goal, and experience.
+              7-day workout split selected from 12 templates via Random Forest classification
             </span>
           </div>
-          <div className="flex gap-4 px-4 py-3 text-sm">
-            <span className="font-mono text-xs font-bold text-[#1F4D3A]">02</span>
+          <div className="flex items-baseline gap-4 px-4 py-3">
+            <span className="font-mono text-xs font-bold text-[#1F4D3A] tabular-nums">02</span>
             <span className="text-[#161616]">
-              Mifflin-St Jeor BMR and activity-adjusted TDEE calculate calorie and gram-based protein, carbohydrate, and fat targets.
+              BMR, TDEE, and daily gram macro targets tailored to body weight and goal
             </span>
           </div>
-          <div className="flex gap-4 px-4 py-3 text-sm">
-            <span className="font-mono text-xs font-bold text-[#1F4D3A]">03</span>
+          <div className="flex items-baseline gap-4 px-4 py-3">
+            <span className="font-mono text-xs font-bold text-[#1F4D3A] tabular-nums">03</span>
             <span className="text-[#161616]">
-              SciPy linear programming optimizes serving weights between 50 g and 250 g across breakfast, lunch, snack, and dinner.
+              4-meal gram allocations solved within 50 g to 250 g bounds via linear programming
             </span>
           </div>
         </div>
@@ -54,9 +49,9 @@ const Results = ({ result, loading, onRunSample }) => {
         <button
           type="button"
           onClick={onRunSample}
-          className="cursor-pointer rounded-[2px] border border-[#1F4D3A] bg-[#1F4D3A] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#F5F3EE] transition-colors hover:border-[#16382A] hover:bg-[#16382A]"
+          className="cursor-pointer rounded-[2px] border border-[#1F4D3A] bg-[#1F4D3A] px-5 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#F5F3EE] transition-colors hover:border-[#16382A] hover:bg-[#16382A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1F4D3A]"
         >
-          Run Sample Profile (72 kg / Cut / Veg)
+          Load Sample Profile (72 kg / Cut / Veg)
         </button>
       </div>
     );

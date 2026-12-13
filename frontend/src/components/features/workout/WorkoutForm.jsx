@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 
 import Results from "./Results";
 
@@ -7,42 +7,15 @@ import SelectField from "../../ui/SelectField";
 import Button from "../../ui/Button";
 import ErrorAlert from "../../ui/ErrorAlert";
 
-import { getWorkoutPlan } from "../../../services/api";
-
-const SAMPLE_PROFILE = {
-  weight: "72",
-  height: "175",
-  age: "28",
-  sex: "male",
-  activityLevel: "moderate",
-  daysPerWeek: "4",
-  equipment: "gym",
-  dietType: "veg",
-  goal: "Cut",
-  experience: "Beginner",
-};
-
-const WorkoutForm = () => {
-  // Form State (all 10 required inputs)
-  const [weight, setWeight] = useState("");
-  const [height, setHeight] = useState("");
-  const [age, setAge] = useState("28");
-  const [sex, setSex] = useState("male");
-  const [activityLevel, setActivityLevel] = useState("moderate");
-  const [daysPerWeek, setDaysPerWeek] = useState("4");
-  const [equipment, setEquipment] = useState("gym");
-  const [dietType, setDietType] = useState("non_veg");
-  const [goal, setGoal] = useState("Cut");
-  const [experience, setExperience] = useState("Beginner");
-
-  // UI State
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  // API Response
-  const [result, setResult] = useState(null);
-
-  // Reference to Results Section (for mobile scroll)
+const WorkoutForm = ({
+  values,
+  setField,
+  loading,
+  error,
+  result,
+  onSubmit,
+  onLoadSample,
+}) => {
   const resultRef = useRef(null);
 
   useEffect(() => {
@@ -51,127 +24,29 @@ const WorkoutForm = () => {
     }
   }, [result]);
 
-  const submitProfile = async (profile) => {
-    setError("");
-
-    const w = Number(profile.weight);
-    const h = Number(profile.height);
-    const a = Number(profile.age);
-    const days = Number(profile.daysPerWeek);
-
-    if (!profile.weight || !profile.height || !Number.isFinite(w) || !Number.isFinite(h)) {
-      setError("Please enter valid weight and height.");
-      return;
-    }
-
-    if (w < 20 || w > 300) {
-      setError("Weight must be between 20 and 300 kg.");
-      return;
-    }
-
-    if (h < 100 || h > 250) {
-      setError("Height must be between 100 and 250 cm.");
-      return;
-    }
-
-    if (!profile.age || !Number.isInteger(a) || a < 16 || a > 80) {
-      setError("Age must be a whole number between 16 and 80.");
-      return;
-    }
-
-    if (![3, 4, 5, 6].includes(days)) {
-      setError("Training days per week must be 3, 4, 5, or 6.");
-      return;
-    }
-
-    try {
-      setLoading(true);
-
-      const data = await getWorkoutPlan({
-        weight: w,
-        height: h,
-        age: a,
-        sex: profile.sex,
-        activity_level: profile.activityLevel,
-        days_per_week: days,
-        equipment: profile.equipment,
-        diet_type: profile.dietType,
-        goal: profile.goal,
-        experience: profile.experience,
-      });
-
-      setResult(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSubmit = (event) => {
-    event.preventDefault();
-    submitProfile({
-      weight,
-      height,
-      age,
-      sex,
-      activityLevel,
-      daysPerWeek,
-      equipment,
-      dietType,
-      goal,
-      experience,
-    });
-  };
-
-  const handleLoadSample = () => {
-    setWeight(SAMPLE_PROFILE.weight);
-    setHeight(SAMPLE_PROFILE.height);
-    setAge(SAMPLE_PROFILE.age);
-    setSex(SAMPLE_PROFILE.sex);
-    setActivityLevel(SAMPLE_PROFILE.activityLevel);
-    setDaysPerWeek(SAMPLE_PROFILE.daysPerWeek);
-    setEquipment(SAMPLE_PROFILE.equipment);
-    setDietType(SAMPLE_PROFILE.dietType);
-    setGoal(SAMPLE_PROFILE.goal);
-    setExperience(SAMPLE_PROFILE.experience);
-    submitProfile(SAMPLE_PROFILE);
-  };
-
   return (
     <div className="grid items-start gap-8 lg:grid-cols-12">
-      {/* Left Column: Structured Input Panel */}
+      {/* Left Column: Structured 10-Input Panel */}
       <form
-        onSubmit={handleSubmit}
-        className="rounded-[2px] border border-[#161616] bg-[#EFECE5] p-6 sm:p-7 lg:col-span-5"
+        onSubmit={onSubmit}
+        className="rounded-[2px] border border-[#161616] bg-[#EAE6DF] p-6 sm:p-7 lg:col-span-5"
       >
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#D6D2C9] pb-4">
-          <div>
-            <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#5C5A55]">
-              Input Specification
-            </div>
-            <h2 className="font-display mt-0.5 text-3xl leading-none tracking-[0.03em] text-[#161616]">
-              Athlete Parameters
-            </h2>
-          </div>
-
-          <button
-            type="button"
-            disabled={loading}
-            onClick={handleLoadSample}
-            className="cursor-pointer rounded-[2px] border border-[#161616] bg-[#F5F3EE] px-3 py-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-[#161616] transition-colors hover:bg-[#161616] hover:text-[#F5F3EE] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            Load Sample Profile
-          </button>
+        <div className="mb-5 flex items-baseline justify-between border-b border-[#D6D2C9] pb-3.5">
+          <h2 className="font-display text-3xl leading-none tracking-[0.03em] text-[#161616]">
+            Athlete Parameters
+          </h2>
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5C5A55] tabular-nums">
+            10 Fields
+          </span>
         </div>
 
         <ErrorAlert message={error} />
 
         {/* 01 Biometrics */}
-        <div className="mb-6">
-          <div className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1F4D3A]">
+        <fieldset className="mb-5 border-0 p-0">
+          <legend className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1F4D3A]">
             01 / Biometrics
-          </div>
+          </legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <InputField
               id="input-weight"
@@ -181,8 +56,8 @@ const WorkoutForm = () => {
               min={20}
               max={300}
               step="0.1"
-              value={weight}
-              onChange={(e) => setWeight(e.target.value)}
+              value={values.weight}
+              onChange={setField("weight")}
             />
 
             <InputField
@@ -193,8 +68,8 @@ const WorkoutForm = () => {
               min={100}
               max={250}
               step="0.1"
-              value={height}
-              onChange={(e) => setHeight(e.target.value)}
+              value={values.height}
+              onChange={setField("height")}
             />
 
             <InputField
@@ -205,34 +80,34 @@ const WorkoutForm = () => {
               min={16}
               max={80}
               step={1}
-              value={age}
-              onChange={(e) => setAge(e.target.value)}
+              value={values.age}
+              onChange={setField("age")}
             />
 
             <SelectField
               id="input-sex"
               label="Sex"
-              value={sex}
-              onChange={(e) => setSex(e.target.value)}
+              value={values.sex}
+              onChange={setField("sex")}
               options={[
                 { value: "male", label: "Male" },
                 { value: "female", label: "Female" },
               ]}
             />
           </div>
-        </div>
+        </fieldset>
 
-        {/* 02 Training Profile */}
-        <div className="mb-6 border-t border-[#D6D2C9] pt-5">
-          <div className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1F4D3A]">
-            02 / Training Profile
-          </div>
+        {/* 02 Training */}
+        <fieldset className="mb-5 border-0 border-t border-[#D6D2C9] p-0 pt-5">
+          <legend className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1F4D3A]">
+            02 / Training
+          </legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField
               id="input-goal"
               label="Goal"
-              value={goal}
-              onChange={(e) => setGoal(e.target.value)}
+              value={values.goal}
+              onChange={setField("goal")}
               options={[
                 { value: "Cut", label: "Cut: Fat Loss" },
                 { value: "Bulk", label: "Bulk: Muscle Gain" },
@@ -243,8 +118,8 @@ const WorkoutForm = () => {
             <SelectField
               id="input-experience"
               label="Experience"
-              value={experience}
-              onChange={(e) => setExperience(e.target.value)}
+              value={values.experience}
+              onChange={setField("experience")}
               options={[
                 { value: "Beginner", label: "Beginner" },
                 { value: "Intermediate", label: "Intermediate" },
@@ -255,8 +130,8 @@ const WorkoutForm = () => {
             <SelectField
               id="input-days"
               label="Days / Week"
-              value={daysPerWeek}
-              onChange={(e) => setDaysPerWeek(e.target.value)}
+              value={values.daysPerWeek}
+              onChange={setField("daysPerWeek")}
               options={[
                 { value: "3", label: "3 Days / Week" },
                 { value: "4", label: "4 Days / Week" },
@@ -268,8 +143,8 @@ const WorkoutForm = () => {
             <SelectField
               id="input-equipment"
               label="Equipment"
-              value={equipment}
-              onChange={(e) => setEquipment(e.target.value)}
+              value={values.equipment}
+              onChange={setField("equipment")}
               options={[
                 { value: "gym", label: "Full Gym" },
                 { value: "dumbbells", label: "Dumbbells Only" },
@@ -277,19 +152,19 @@ const WorkoutForm = () => {
               ]}
             />
           </div>
-        </div>
+        </fieldset>
 
-        {/* 03 Nutrition Parameters */}
-        <div className="mb-6 border-t border-[#D6D2C9] pt-5">
-          <div className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1F4D3A]">
-            03 / Nutrition Parameters
-          </div>
+        {/* 03 Nutrition */}
+        <fieldset className="mb-6 border-0 border-t border-[#D6D2C9] p-0 pt-5">
+          <legend className="mb-3 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1F4D3A]">
+            03 / Nutrition
+          </legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <SelectField
               id="input-activity"
               label="Activity Level"
-              value={activityLevel}
-              onChange={(e) => setActivityLevel(e.target.value)}
+              value={values.activityLevel}
+              onChange={setField("activityLevel")}
               options={[
                 { value: "sedentary", label: "Sedentary (Desk / Low Activity)" },
                 { value: "light", label: "Light (1 to 3 Days / Week)" },
@@ -300,9 +175,9 @@ const WorkoutForm = () => {
 
             <SelectField
               id="input-diet"
-              label="Dietary Preference"
-              value={dietType}
-              onChange={(e) => setDietType(e.target.value)}
+              label="Diet Type"
+              value={values.dietType}
+              onChange={setField("dietType")}
               options={[
                 { value: "non_veg", label: "Non-Vegetarian" },
                 { value: "eggetarian", label: "Eggetarian" },
@@ -310,19 +185,19 @@ const WorkoutForm = () => {
               ]}
             />
           </div>
-        </div>
+        </fieldset>
 
         <Button type="submit" loading={loading}>
           Generate Recommendation
         </Button>
       </form>
 
-      {/* Right Column: Live Results, Skeleton, or Standby Preview */}
+      {/* Right Column: Standby, Skeleton, or Live Recommendation */}
       <div ref={resultRef} className="lg:col-span-7">
         <Results
           result={result}
           loading={loading}
-          onRunSample={handleLoadSample}
+          onRunSample={onLoadSample}
         />
       </div>
     </div>
