@@ -1,201 +1,208 @@
 {
   "dataset": {
     "type": "SYNTHETIC",
-    "rows_after_dedup": 1900,
-    "train_rows": 1520,
-    "test_rows": 380
+    "rows_after_dedup": 5000,
+    "train_rows": 4000,
+    "test_rows": 1000
   },
   "label_audit": {
-    "max_distinct_labels_per_goal_experience_cell": 1,
-    "label_is_deterministic_in_goal_and_experience": true,
-    "fraction_rows_matching_rule": 1.0
+    "max_distinct_labels_per_categorical_cell": 4,
+    "label_is_deterministic_in_categorical_features": false,
+    "fraction_rows_matching_clean_rule": 0.93,
+    "fraction_rows_matching_coarse_rule": 0.7964
   },
   "model_selection": {
-    "selected_model": "decision_tree_goal_experience",
+    "model_version": "v2-random_forest-0e9c0216",
+    "selected_model": "random_forest",
     "selection_rule": "highest mean 5-fold CV macro-F1 on the training split among learned candidates; candidates within 0.005 are tied and the simplest wins",
     "cross_validation_on_train_split": {
       "dummy_most_frequent": {
         "type": "baseline",
-        "cv_accuracy_mean": 0.123,
-        "cv_accuracy_std": 0.0016,
-        "cv_macro_f1_mean": 0.0243,
-        "cv_macro_f1_std": 0.0003
+        "cv_accuracy_mean": 0.1505,
+        "cv_accuracy_std": 0.0006,
+        "cv_macro_f1_mean": 0.0218,
+        "cv_macro_f1_std": 0.0001
       },
       "dummy_stratified": {
         "type": "baseline",
-        "cv_accuracy_mean": 0.1079,
-        "cv_accuracy_std": 0.0109,
-        "cv_macro_f1_mean": 0.108,
-        "cv_macro_f1_std": 0.0103
+        "cv_accuracy_mean": 0.089,
+        "cv_accuracy_std": 0.013,
+        "cv_macro_f1_mean": 0.0756,
+        "cv_macro_f1_std": 0.0132
       },
       "rule_lookup": {
         "type": "baseline",
-        "cv_accuracy_mean": 1.0,
-        "cv_accuracy_std": 0.0,
-        "cv_macro_f1_mean": 1.0,
-        "cv_macro_f1_std": 0.0
+        "cv_accuracy_mean": 0.7975,
+        "cv_accuracy_std": 0.0117,
+        "cv_macro_f1_mean": 0.7943,
+        "cv_macro_f1_std": 0.013
       },
-      "decision_tree_goal_experience": {
+      "decision_tree": {
         "type": "learned",
-        "cv_accuracy_mean": 1.0,
-        "cv_accuracy_std": 0.0,
-        "cv_macro_f1_mean": 1.0,
-        "cv_macro_f1_std": 0.0
+        "cv_accuracy_mean": 0.8498,
+        "cv_accuracy_std": 0.02,
+        "cv_macro_f1_mean": 0.8439,
+        "cv_macro_f1_std": 0.0211
       },
-      "logistic_regression_goal_experience": {
+      "logistic_regression": {
         "type": "learned",
-        "cv_accuracy_mean": 1.0,
-        "cv_accuracy_std": 0.0,
-        "cv_macro_f1_mean": 1.0,
-        "cv_macro_f1_std": 0.0
+        "cv_accuracy_mean": 0.8308,
+        "cv_accuracy_std": 0.0102,
+        "cv_macro_f1_mean": 0.8365,
+        "cv_macro_f1_std": 0.0085
       },
-      "random_forest_goal_experience": {
+      "random_forest": {
         "type": "learned",
-        "cv_accuracy_mean": 1.0,
-        "cv_accuracy_std": 0.0,
-        "cv_macro_f1_mean": 1.0,
-        "cv_macro_f1_std": 0.0
+        "cv_accuracy_mean": 0.9197,
+        "cv_accuracy_std": 0.0095,
+        "cv_macro_f1_mean": 0.9161,
+        "cv_macro_f1_std": 0.0084
       },
-      "random_forest_numeric_only": {
+      "gradient_boosting": {
         "type": "learned",
-        "cv_accuracy_mean": 0.0618,
-        "cv_accuracy_std": 0.0132,
-        "cv_macro_f1_mean": 0.0607,
-        "cv_macro_f1_std": 0.0128
-      },
-      "logistic_regression_all_features": {
-        "type": "learned",
-        "cv_accuracy_mean": 1.0,
-        "cv_accuracy_std": 0.0,
-        "cv_macro_f1_mean": 1.0,
-        "cv_macro_f1_std": 0.0
-      },
-      "random_forest_all_features": {
-        "type": "learned",
-        "cv_accuracy_mean": 1.0,
-        "cv_accuracy_std": 0.0,
-        "cv_macro_f1_mean": 1.0,
-        "cv_macro_f1_std": 0.0
+        "cv_accuracy_mean": 0.9225,
+        "cv_accuracy_std": 0.0095,
+        "cv_macro_f1_mean": 0.9172,
+        "cv_macro_f1_std": 0.0079
       }
     }
   },
   "deployed_model": {
-    "estimator": "DecisionTreeClassifier",
+    "estimator": "RandomForestClassifier",
     "features_used": [
       "Goal_Cut",
       "Goal_Bulk",
       "Goal_Maintain",
       "Experience_Beginner",
       "Experience_Intermediate",
-      "Experience_Advanced"
+      "Experience_Advanced",
+      "Equipment_gym",
+      "Equipment_dumbbells",
+      "Equipment_bodyweight",
+      "Weight",
+      "Height",
+      "BMI",
+      "Age",
+      "DaysPerWeek"
     ],
-    "depth": 4,
-    "leaves": 9,
-    "rules": "|--- Experience_Beginner <= 0.50\n|   |--- Goal_Cut <= 0.50\n|   |   |--- Goal_Bulk <= 0.50\n|   |   |   |--- Experience_Advanced <= 0.50\n|   |   |   |   |--- class: Maintenance_Intermediate\n|   |   |   |--- Experience_Advanced >  0.50\n|   |   |   |   |--- class: Maintenance_Advanced\n|   |   |--- Goal_Bulk >  0.50\n|   |   |   |--- Experience_Intermediate <= 0.50\n|   |   |   |   |--- class: MuscleGain_Advanced\n|   |   |   |--- Experience_Intermediate >  0.50\n|   |   |   |   |--- class: MuscleGain_Intermediate\n|   |--- Goal_Cut >  0.50\n|   |   |--- Experience_Advanced <= 0.50\n|   |   |   |--- class: FatLoss_Intermediate\n|   |   |--- Experience_Advanced >  0.50\n|   |   |   |--- class: FatLoss_Advanced\n|--- Experience_Beginner >  0.50\n|   |--- Goal_Maintain <= 0.50\n|   |   |--- Goal_Cut <= 0.50\n|   |   |   |--- class: MuscleGain_Beginner\n|   |   |--- Goal_Cut >  0.50\n|   |   |   |--- class: FatLoss_Beginner\n|   |--- Goal_Maintain >  0.50\n|   |   |--- class: Maintenance_Beginner\n"
+    "n_estimators": 200
   },
   "holdout_test": {
     "deployed_model": {
-      "accuracy": 1.0,
-      "macro_precision": 1.0,
-      "macro_recall": 1.0,
-      "macro_f1": 1.0
+      "accuracy": 0.927,
+      "macro_precision": 0.9284,
+      "macro_recall": 0.9219,
+      "macro_f1": 0.9244
     },
     "rule_baseline": {
-      "accuracy": 1.0,
-      "macro_precision": 1.0,
-      "macro_recall": 1.0,
-      "macro_f1": 1.0
+      "accuracy": 0.792,
+      "macro_precision": 0.7942,
+      "macro_recall": 0.8223,
+      "macro_f1": 0.7891
     },
     "dummy_stratified": {
-      "accuracy": 0.1,
-      "macro_precision": 0.0995,
-      "macro_recall": 0.1001,
-      "macro_f1": 0.0989
+      "accuracy": 0.093,
+      "macro_precision": 0.0767,
+      "macro_recall": 0.0776,
+      "macro_f1": 0.077
     },
-    "deployed_vs_rule_agreement": 1.0,
+    "deployed_vs_rule_agreement": 0.846,
     "deployed_per_class": {
-      "FatLoss_Advanced": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 43.0
+      "Calisthenics_Advanced": {
+        "precision": 0.978,
+        "recall": 0.9468,
+        "f1-score": 0.9622,
+        "support": 94.0
       },
-      "FatLoss_Beginner": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 45.0
+      "Calisthenics_Beginner": {
+        "precision": 0.9016,
+        "recall": 0.9821,
+        "f1-score": 0.9402,
+        "support": 56.0
       },
-      "FatLoss_Intermediate": {
+      "FullBody_Bulk": {
         "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 42.0
+        "recall": 0.8704,
+        "f1-score": 0.9307,
+        "support": 54.0
       },
-      "Maintenance_Advanced": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 37.0
+      "FullBody_Cut": {
+        "precision": 0.9434,
+        "recall": 0.9259,
+        "f1-score": 0.9346,
+        "support": 54.0
       },
-      "Maintenance_Beginner": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 47.0
+      "FullBody_Maintain": {
+        "precision": 0.9545,
+        "recall": 0.875,
+        "f1-score": 0.913,
+        "support": 72.0
       },
-      "Maintenance_Intermediate": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 41.0
+      "JointSafe_Strength": {
+        "precision": 0.9272,
+        "recall": 0.9396,
+        "f1-score": 0.9333,
+        "support": 149.0
       },
-      "MuscleGain_Advanced": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 38.0
+      "LowImpact_FatLoss": {
+        "precision": 0.9494,
+        "recall": 0.974,
+        "f1-score": 0.9615,
+        "support": 77.0
       },
-      "MuscleGain_Beginner": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 45.0
+      "PushPullLegs_Bulk": {
+        "precision": 0.8525,
+        "recall": 0.8814,
+        "f1-score": 0.8667,
+        "support": 59.0
       },
-      "MuscleGain_Intermediate": {
-        "precision": 1.0,
-        "recall": 1.0,
-        "f1-score": 1.0,
-        "support": 42.0
+      "PushPullLegs_Cut": {
+        "precision": 0.9333,
+        "recall": 0.918,
+        "f1-score": 0.9256,
+        "support": 61.0
+      },
+      "UpperLower_Bulk": {
+        "precision": 0.8778,
+        "recall": 0.8778,
+        "f1-score": 0.8778,
+        "support": 90.0
+      },
+      "UpperLower_Cut": {
+        "precision": 0.8941,
+        "recall": 0.9048,
+        "f1-score": 0.8994,
+        "support": 84.0
+      },
+      "UpperLower_Maintain": {
+        "precision": 0.9295,
+        "recall": 0.9667,
+        "f1-score": 0.9477,
+        "support": 150.0
       }
     },
     "deployed_confusion_matrix": {
       "labels": [
-        "FatLoss_Advanced",
-        "FatLoss_Beginner",
-        "FatLoss_Intermediate",
-        "Maintenance_Advanced",
-        "Maintenance_Beginner",
-        "Maintenance_Intermediate",
-        "MuscleGain_Advanced",
-        "MuscleGain_Beginner",
-        "MuscleGain_Intermediate"
+        "Calisthenics_Advanced",
+        "Calisthenics_Beginner",
+        "FullBody_Bulk",
+        "FullBody_Cut",
+        "FullBody_Maintain",
+        "JointSafe_Strength",
+        "LowImpact_FatLoss",
+        "PushPullLegs_Bulk",
+        "PushPullLegs_Cut",
+        "UpperLower_Bulk",
+        "UpperLower_Cut",
+        "UpperLower_Maintain"
       ],
       "matrix": [
         [
-          43,
+          89,
+          5,
           0,
           0,
           0,
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        [
-          0,
-          45,
           0,
           0,
           0,
@@ -206,20 +213,12 @@
         ],
         [
           0,
-          0,
-          42,
-          0,
+          55,
           0,
           0,
           0,
           0,
-          0
-        ],
-        [
-          0,
-          0,
-          0,
-          37,
+          1,
           0,
           0,
           0,
@@ -227,13 +226,86 @@
           0
         ],
         [
-          0,
-          0,
           0,
           0,
           47,
           0,
           0,
+          3,
+          0,
+          0,
+          0,
+          4,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          50,
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          3,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          63,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          8
+        ],
+        [
+          2,
+          1,
+          0,
+          0,
+          0,
+          140,
+          0,
+          1,
+          0,
+          2,
+          0,
+          3
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          75,
+          0,
+          1,
+          0,
+          1,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          0,
+          2,
+          0,
+          52,
+          0,
+          5,
           0,
           0
         ],
@@ -243,9 +315,12 @@
           0,
           0,
           0,
-          41,
           0,
           0,
+          0,
+          56,
+          0,
+          5,
           0
         ],
         [
@@ -254,8 +329,11 @@
           0,
           0,
           0,
+          3,
           0,
-          38,
+          8,
+          0,
+          79,
           0,
           0
         ],
@@ -263,11 +341,14 @@
           0,
           0,
           0,
+          3,
           0,
           0,
+          2,
           0,
+          3,
           0,
-          45,
+          76,
           0
         ],
         [
@@ -275,58 +356,104 @@
           0,
           0,
           0,
+          3,
+          2,
           0,
           0,
           0,
           0,
-          42
+          0,
+          145
         ]
       ]
     }
   },
   "feature_relevance": {
-    "model": "random_forest_all_features, fitted on the training split",
+    "model": "RandomForestClassifier",
     "permutation_importance_macro_f1_drop": {
       "Weight": {
-        "mean": 0.0,
-        "std": 0.0
+        "mean": -0.0011,
+        "std": 0.0017
       },
       "Height": {
-        "mean": 0.0,
-        "std": 0.0
+        "mean": -0.0014,
+        "std": 0.0007
       },
       "BMI": {
-        "mean": 0.0,
-        "std": 0.0
+        "mean": 0.2074,
+        "std": 0.0079
+      },
+      "Age": {
+        "mean": 0.0943,
+        "std": 0.0052
+      },
+      "DaysPerWeek": {
+        "mean": 0.329,
+        "std": 0.0153
       },
       "Goal": {
-        "mean": 0.6699,
-        "std": 0.0229
+        "mean": 0.4833,
+        "std": 0.0094
       },
       "Experience": {
-        "mean": 0.6697,
-        "std": 0.0184
+        "mean": 0.1559,
+        "std": 0.0108
+      },
+      "Equipment": {
+        "mean": 0.2465,
+        "std": 0.0092
       }
     },
-    "grouped_numeric_permutation_macro_f1_drop": {
-      "mean": 0.0,
-      "std": 0.0
+    "grouped_biometric_permutation_macro_f1_drop": {
+      "mean": 0.2123,
+      "std": 0.0094
     },
-    "impurity_importance": {
-      "Goal_Cut": 0.1515,
-      "Goal_Bulk": 0.1556,
-      "Goal_Maintain": 0.1605,
-      "Experience_Beginner": 0.1863,
-      "Experience_Intermediate": 0.1744,
-      "Experience_Advanced": 0.1561,
-      "Weight": 0.0047,
-      "Height": 0.0047,
-      "BMI": 0.0062
+    "rf_impurity_importance": {
+      "Goal_Cut": 0.089,
+      "Goal_Bulk": 0.0655,
+      "Goal_Maintain": 0.0806,
+      "Experience_Beginner": 0.0542,
+      "Experience_Intermediate": 0.0186,
+      "Experience_Advanced": 0.014,
+      "Equipment_gym": 0.0218,
+      "Equipment_dumbbells": 0.0196,
+      "Equipment_bodyweight": 0.1007,
+      "Weight": 0.0657,
+      "Height": 0.044,
+      "BMI": 0.1487,
+      "Age": 0.0948,
+      "DaysPerWeek": 0.183
     }
   },
   "input_sweep_deployed_model": {
-    "grid_points": 96444,
-    "max_distinct_plans_within_a_goal_experience_cell": 1,
-    "predictions_differing_from_rule": 0
+    "distinct_plans_across_bmi_sweep": 2,
+    "distinct_plans_across_age_sweep": 2,
+    "distinct_plans_across_days_sweep": 3,
+    "distinct_plans_across_equipment_sweep": 2,
+    "bmi_sweep_samples": {
+      "60.0": "UpperLower_Cut",
+      "75.0": "UpperLower_Cut",
+      "90.0": "UpperLower_Cut",
+      "105.0": "LowImpact_FatLoss",
+      "120.0": "LowImpact_FatLoss"
+    },
+    "age_sweep_samples": {
+      "22": "UpperLower_Bulk",
+      "35": "UpperLower_Bulk",
+      "48": "UpperLower_Bulk",
+      "56": "JointSafe_Strength",
+      "65": "JointSafe_Strength"
+    },
+    "days_sweep_samples": {
+      "3": "FullBody_Bulk",
+      "4": "UpperLower_Bulk",
+      "5": "PushPullLegs_Bulk",
+      "6": "PushPullLegs_Bulk"
+    },
+    "equipment_sweep_samples": {
+      "gym": "UpperLower_Cut",
+      "dumbbells": "UpperLower_Cut",
+      "bodyweight": "Calisthenics_Advanced"
+    }
   }
 }

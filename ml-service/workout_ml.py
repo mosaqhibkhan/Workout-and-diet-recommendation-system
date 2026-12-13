@@ -13,7 +13,7 @@ import pandas as pd
 from sklearn.base import BaseEstimator, ClassifierMixin
 from sklearn.compose import ColumnTransformer
 from sklearn.dummy import DummyClassifier
-from sklearn.ensemble import RandomForestClassifier
+from sklearn.ensemble import GradientBoostingClassifier, RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.model_selection import StratifiedKFold, cross_validate, train_test_split
 from sklearn.pipeline import Pipeline
@@ -33,36 +33,111 @@ TEST_SIZE = 0.2
 # Same limits the Express backend and React form enforce.
 WEIGHT_RANGE_KG = (20.0, 300.0)
 HEIGHT_RANGE_CM = (100.0, 250.0)
+AGE_RANGE = (16, 80)
+DAYS_PER_WEEK = [3, 4, 5, 6]
 
 GOALS = ["Cut", "Bulk", "Maintain"]
 EXPERIENCES = ["Beginner", "Intermediate", "Advanced"]
+EQUIPMENT = ["gym", "dumbbells", "bodyweight"]
 
-NUMERIC_FEATURES = ["Weight", "Height", "BMI"]
-CATEGORICAL_FEATURES = ["Goal", "Experience"]
-FEATURES = ["Weight", "Height", "BMI", "Goal", "Experience"]
+NUMERIC_FEATURES = ["Weight", "Height", "BMI", "Age", "DaysPerWeek"]
+CATEGORICAL_FEATURES = ["Goal", "Experience", "Equipment"]
+FEATURES = ["Weight", "Height", "BMI", "Age", "DaysPerWeek", "Goal", "Experience", "Equipment"]
 TARGET = "Plan"
 
-GOAL_TO_PLAN_PREFIX = {"Cut": "FatLoss", "Bulk": "MuscleGain", "Maintain": "Maintenance"}
-PLANS = sorted(f"{GOAL_TO_PLAN_PREFIX[g]}_{e}" for g in GOALS for e in EXPERIENCES)
+PLANS = sorted([
+    "LowImpact_FatLoss",
+    "JointSafe_Strength",
+    "Calisthenics_Beginner",
+    "Calisthenics_Advanced",
+    "FullBody_Cut",
+    "FullBody_Bulk",
+    "FullBody_Maintain",
+    "UpperLower_Cut",
+    "UpperLower_Bulk",
+    "UpperLower_Maintain",
+    "PushPullLegs_Bulk",
+    "PushPullLegs_Cut",
+])
 
 
 def compute_bmi(weight_kg, height_cm):
-    """BMI = kg / m^2, rounded to 2 decimals (matches the original ml_api.py)."""
-    height_m = np.asarray(height_cm, dtype=float) / 100
+    """BMI = kg / m^2, rounded to 2 decimals."""
+    height_m = np.asarray(height_cm, dtype=float) / 100.0
     return np.round(np.asarray(weight_kg, dtype=float) / height_m ** 2, 2)
 
 
-def build_features(weight, height, goal, experience):
+def build_features(weight, height, age, days_per_week, goal, experience, equipment):
     """Single-row feature frame used at inference time."""
     return pd.DataFrame(
-        [[float(weight), float(height), float(compute_bmi(weight, height)), goal, experience]],
+        [[
+            float(weight),
+            float(height),
+            float(compute_bmi(weight, height)),
+            int(age),
+            int(days_per_week),
+            goal,
+            experience,
+            equipment,
+        ]],
         columns=FEATURES,
     )
 
 
-def rule_based_plan(goal, experience):
-    """Transparent baseline: the plan is the Goal x Experience lookup."""
-    return f"{GOAL_TO_PLAN_PREFIX[goal]}_{experience}"
+def true_rule_plan(weight, height, age, days_per_week, goal, experience, equipment):
+    """
+    Interacting biometric + constraint ground-truth rule used before boundary noise.
+    """
+    bmi = float(compute_bmi(weight, height))
+    age = int(age)
+    days = int(days_per_week)
+
+    if bmi >= 30.0 or age >= 55 or (bmi >= 28.0 and age >= 50):
+        return "LowImpact_FatLoss" if goal == "Cut" else "JointSafe_Strength"
+
+    if equipment == "bodyweight":
+        return "Calisthenics_Beginner" if experience == "Beginner" else "Calisthenics_Advanced"
+
+    if days == 3:
+        return f"FullBody_{goal}"
+
+    if days == 4:
+        return f"UpperLower_{goal}"
+
+    # days >= 5
+    if experience == "Beginner":
+        return f"UpperLower_{goal}"
+    if goal == "Maintain":
+        return "UpperLower_Maintain"
+    return f"PushPullLegs_{goal}"
+
+
+def rule_based_plan(weight, height, age, days_per_week, goal, experience, equipment):
+    """
+    Coarse heuristic baseline using uncalibrated weight/age thresholds.
+    Covers all 12 classes without knowing BMI interaction boundaries.
+    """
+    weight = float(weight)
+    age = int(age)
+    days = int(days_per_week)
+
+    if weight >= 95.0 or age >= 60:
+        return "LowImpact_FatLoss" if goal == "Cut" else "JointSafe_Strength"
+
+    if equipment == "bodyweight":
+        return "Calisthenics_Beginner" if experience == "Beginner" else "Calisthenics_Advanced"
+
+    if days == 3:
+        return f"FullBody_{goal}"
+
+    if days == 4:
+        return f"UpperLower_{goal}"
+
+    if experience == "Beginner":
+        return f"UpperLower_{goal}"
+    if goal == "Maintain":
+        return "UpperLower_Maintain"
+    return f"PushPullLegs_{goal}"
 
 
 class DataValidationError(ValueError):
@@ -71,7 +146,7 @@ class DataValidationError(ValueError):
 
 def validate_dataset(df):
     """
-    Check schema, types, missing values, categories, ranges and BMI consistency.
+    Check schema, types, missing values, categories, ranges, integer checks and BMI consistency.
     Raises DataValidationError listing every problem found.
     """
     problems = []
@@ -91,6 +166,7 @@ def validate_dataset(df):
     if not problems:
         w_lo, w_hi = WEIGHT_RANGE_KG
         h_lo, h_hi = HEIGHT_RANGE_CM
+        a_lo, a_hi = AGE_RANGE
         if not df["Weight"].between(w_lo, w_hi).all():
             problems.append(f"Weight outside [{w_lo}, {w_hi}] kg")
         if not df["Height"].between(h_lo, h_hi).all():
@@ -98,8 +174,17 @@ def validate_dataset(df):
         bmi_gap = (df["BMI"] - compute_bmi(df["Weight"], df["Height"])).abs()
         if (bmi_gap > 0.011).any():
             problems.append(f"{int((bmi_gap > 0.011).sum())} rows have BMI inconsistent with Weight/Height")
+        if not ((df["Age"] % 1 == 0) & df["Age"].between(a_lo, a_hi)).all():
+            problems.append(f"Age must be integer within [{a_lo}, {a_hi}]")
+        if not ((df["DaysPerWeek"] % 1 == 0) & df["DaysPerWeek"].isin(DAYS_PER_WEEK)).all():
+            problems.append(f"DaysPerWeek must be in {DAYS_PER_WEEK}")
 
-    for col, allowed in [("Goal", GOALS), ("Experience", EXPERIENCES), (TARGET, PLANS)]:
+    for col, allowed in [
+        ("Goal", GOALS),
+        ("Experience", EXPERIENCES),
+        ("Equipment", EQUIPMENT),
+        (TARGET, PLANS),
+    ]:
         bad = sorted(set(df[col].dropna().astype(str)) - set(allowed))
         if bad:
             problems.append(f"Unknown values in '{col}': {bad}")
@@ -136,23 +221,32 @@ def split_dataset(df):
 
 
 class RuleBasedClassifier(ClassifierMixin, BaseEstimator):
-    """Scikit-learn compatible wrapper around rule_based_plan (learns nothing)."""
+    """Scikit-learn compatible wrapper around rule_based_plan (coarse baseline)."""
 
     def fit(self, X, y):
         self.classes_ = np.array(PLANS)
         return self
 
     def predict(self, X):
-        return np.array([rule_based_plan(g, e) for g, e in zip(X["Goal"], X["Experience"])])
+        return np.array([
+            rule_based_plan(w, h, a, d, g, e, eq)
+            for w, h, a, d, g, e, eq in zip(
+                X["Weight"], X["Height"], X["Age"], X["DaysPerWeek"],
+                X["Goal"], X["Experience"], X["Equipment"],
+            )
+        ])
 
 
 def _encoder(categorical, numeric, scale_numeric):
-    # Goal is nominal, so it is one-hot encoded instead of given an arbitrary
-    # integer order. Experience is one-hot too: each level maps to its own plan
-    # template, so no equal spacing between levels is assumed.
+    """Build ColumnTransformer with fixed-category OHE and scaled/passthrough numerics."""
+    cat_map = {
+        "Goal": GOALS,
+        "Experience": EXPERIENCES,
+        "Equipment": EQUIPMENT,
+    }
     transformers = []
     if categorical:
-        cats = [{"Goal": GOALS, "Experience": EXPERIENCES}[c] for c in categorical]
+        cats = [cat_map[c] for c in categorical]
         transformers.append(("cat", OneHotEncoder(categories=cats, handle_unknown="error"), categorical))
     if numeric:
         transformers.append(("num", StandardScaler() if scale_numeric else "passthrough", numeric))
@@ -166,13 +260,6 @@ def make_decision_tree(categorical=CATEGORICAL_FEATURES, numeric=NUMERIC_FEATURE
     ])
 
 
-def make_random_forest(categorical=CATEGORICAL_FEATURES, numeric=NUMERIC_FEATURES):
-    return Pipeline([
-        ("preprocess", _encoder(categorical, numeric, scale_numeric=False)),
-        ("model", RandomForestClassifier(n_estimators=100, random_state=RANDOM_SEED)),
-    ])
-
-
 def make_logistic_regression(categorical=CATEGORICAL_FEATURES, numeric=NUMERIC_FEATURES):
     return Pipeline([
         ("preprocess", _encoder(categorical, numeric, scale_numeric=True)),
@@ -180,10 +267,26 @@ def make_logistic_regression(categorical=CATEGORICAL_FEATURES, numeric=NUMERIC_F
     ])
 
 
-# Candidates for model selection. Baselines are reference points only; the
-# deployed model is chosen from the learned candidates, which are listed from
-# simplest to most complex: fewer input features first, then single tree <
-# linear model < 100-tree ensemble.
+def make_random_forest(categorical=CATEGORICAL_FEATURES, numeric=NUMERIC_FEATURES):
+    return Pipeline([
+        ("preprocess", _encoder(categorical, numeric, scale_numeric=False)),
+        ("model", RandomForestClassifier(n_estimators=200, min_samples_leaf=2, random_state=RANDOM_SEED)),
+    ])
+
+
+def make_gradient_boosting(categorical=CATEGORICAL_FEATURES, numeric=NUMERIC_FEATURES):
+    return Pipeline([
+        ("preprocess", _encoder(categorical, numeric, scale_numeric=False)),
+        ("model", GradientBoostingClassifier(
+            n_estimators=150, max_depth=3, learning_rate=0.08, random_state=RANDOM_SEED,
+        )),
+    ])
+
+
+# Candidates for model selection. Learned candidates are ordered from simplest
+# to most complex: single tree < linear model < parallel bagging (random forest)
+# < sequential boosting (gradient boosting). Candidates within TIE_TOLERANCE of
+# the highest CV macro-F1 count as tied, and the simplest tied model wins.
 TIE_TOLERANCE = 0.005
 
 
@@ -197,20 +300,18 @@ def baseline_candidates():
 
 def learned_candidates():
     return {
-        "decision_tree_goal_experience": make_decision_tree(numeric=[]),
-        "logistic_regression_goal_experience": make_logistic_regression(numeric=[]),
-        "random_forest_goal_experience": make_random_forest(numeric=[]),
-        "random_forest_numeric_only": make_random_forest(categorical=[]),
-        "logistic_regression_all_features": make_logistic_regression(),
-        "random_forest_all_features": make_random_forest(),
+        "decision_tree": make_decision_tree(),
+        "logistic_regression": make_logistic_regression(),
+        "random_forest": make_random_forest(),
+        "gradient_boosting": make_gradient_boosting(),
     }
 
 
 def select_model(X_train, y_train):
     """
     Stratified 5-fold CV on the training split only. Returns per-candidate
-    scores and the name of the simplest learned candidate whose mean macro-F1
-    is within TIE_TOLERANCE of the best learned candidate.
+    scores and the simplest learned candidate whose mean macro-F1 is within
+    TIE_TOLERANCE of the best learned candidate.
     """
     cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_SEED)
     learned = learned_candidates()

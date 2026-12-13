@@ -1,29 +1,21 @@
 @import "tailwindcss";
-@keyframes fadeIn{
 
-from{
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #F5F3EE;
+    color: #161616;
+  }
 
-opacity:0;
-
-transform:translateY(25px);
-
+  body {
+    margin: 0;
+    background-color: #F5F3EE;
+    color: #161616;
+    font-family: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
 }
 
-to{
-
-opacity:1;
-
-transform:translateY(0);
-
-}
-
-}
-html{
-  scroll-behavior:smooth;
-  /* Same colour as the App container, so overscroll never shows the default white canvas. */
-  background-color:#0a0a0f;
-}
-
-body{
-  margin:0;
+.font-display {
+  font-family: "Bebas Neue", ui-sans-serif, system-ui, sans-serif;
 }

@@ -2,24 +2,29 @@ const PlanHero = ({ result }) => {
   const planName = result.plan.replaceAll("_", " ");
 
   return (
-    <div className="relative mb-6 flex flex-col justify-between overflow-hidden rounded-2xl border border-gray-800 bg-[#16161f] p-8 md:flex-row md:items-center">
-      <div className="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-cyan-400 to-lime-300"></div>
-      <div>
-        <p className="mb-2 text-xs font-semibold uppercase tracking-[0.15em] text-gray-400">
-          Your Recommended Plan
-        </p>
+    <div className="rounded-[2px] border border-[#161616] bg-[#EFECE5] p-6">
+      <div className="flex flex-col justify-between gap-4 border-b border-[#D6D2C9] pb-4 sm:flex-row sm:items-end">
+        <div>
+          <div className="font-mono text-[11px] uppercase tracking-[0.14em] text-[#1F4D3A]">
+            Output Specification / Recommended Split
+          </div>
+          <h2 className="font-display mt-1 text-4xl leading-none tracking-[0.03em] text-[#161616] sm:text-5xl">
+            {planName}
+          </h2>
+        </div>
 
-        <h2 className="text-4xl font-bold">
-          {planName}
-        </h2>
-
-        <p className="mt-3 text-green-400">
-           {result.message}
-        </p>
+        <div className="rounded-[2px] border border-[#1F4D3A] bg-[#E6EDE9] px-3 py-1.5 font-mono text-xs font-semibold uppercase tracking-[0.1em] text-[#1F4D3A]">
+          {result.plan}
+        </div>
       </div>
 
-      <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-6 py-4 text-3xl font-bold text-cyan-300">
-        {planName}
+      <div className="mt-4 flex flex-col justify-between gap-2 text-xs text-[#5C5A55] sm:flex-row sm:items-center">
+        <p className="font-medium text-[#161616]">{result.message}</p>
+        {result.modelVersion && (
+          <span className="shrink-0 font-mono text-[11px] uppercase tracking-[0.08em] text-[#5C5A55]">
+            Model: {result.modelVersion}
+          </span>
+        )}
       </div>
     </div>
   );

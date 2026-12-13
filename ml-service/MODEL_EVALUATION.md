@@ -1,96 +1,63 @@
 # Model Selection and Evaluation
 
-This document explains how the workout-plan model is chosen and evaluated. All numbers come from `train_model.py` (model selection) and `evaluate_model.py` (held-out evaluation and feature analysis). Both save their output in `artifacts/model_metadata.json` and `reports/evaluation_results.json`. The runs used Python 3.13.2 and scikit-learn 1.7.2.
+This document explains how the 12-class workout-plan model is selected and evaluated. All numbers come from `train_model.py` (model selection) and `evaluate_model.py` (held-out evaluation and feature relevance). Outputs are persisted in `artifacts/model_metadata.json` and `reports/evaluation_results.json`. The runs used Python 3.13.2 and scikit-learn 1.7.2.
 
 ## Task and data
 
-The task is a 9-class classification. The inputs are weight, height, BMI, goal and experience, and the output is one of nine workout plans. The training data is the synthetic dataset described in [DATASET_CARD.md](DATASET_CARD.md). Its labels are a fixed function of goal and experience. The questions the evaluation answers are:
-
-1. Does a learned model reproduce the plan mapping on unseen rows?
-2. Which inputs actually carry information?
-3. What is the simplest model that does the job?
-
-The evaluation is not a measure of real-world recommendation quality, because there are no real outcomes to measure against.
+The task is **12-class classification** from **8 input features** (`Weight`, `Height`, `BMI`, `Age`, `DaysPerWeek`, `Goal`, `Experience`, `Equipment`) to one of 12 canonical workout templates. The training data is the 5,000-row synthetic dataset described in [DATASET_CARD.md](DATASET_CARD.md), generated from interacting biometric/constraint rules with ~7% boundary noise on borderline profiles.
 
 ## Method
 
 | Step | Implementation |
 |---|---|
-| Validation | `validate_dataset` checks schema, types, categories, ranges and BMI consistency; exact duplicates are dropped |
-| Split | Stratified 80/20 train/test split, seed 42 (1,520 / 380 rows) |
-| Preprocessing | One-hot encoding for `Goal` and `Experience` with fixed category lists; numeric columns passed through (standardised for logistic regression). The encoder lives inside a scikit-learn `Pipeline`, so it is fitted on training folds only and saved with the model. |
-| Model selection | Stratified 5-fold cross-validation on the training split only |
-| Selection rule | Highest mean macro-F1 among learned candidates. Scores within 0.005 count as a tie, and the simplest tied candidate wins. Candidates are ordered by number of input features, then single tree, linear model, 100-tree forest. |
-| Final check | The selected model is fitted on the training split and evaluated once on the test split |
-| Main metric | Macro-F1, which weights all nine classes equally. Accuracy, macro precision and macro recall are also reported. |
+| Validation & dedup | `validate_dataset` verifies schema, ranges, integer constraints, categories, and BMI consistency; `load_dataset` drops exact duplicates (0 dropped). |
+| Split | Stratified 80/20 train/test split, seed 42 (4,000 train / 1,000 test rows). |
+| Preprocessing | `ColumnTransformer` with fixed-category `OneHotEncoder` on `Goal`, `Experience`, `Equipment` and active numeric features (`Weight`, `Height`, `BMI`, `Age`, `DaysPerWeek`) passed through for tree/ensemble models and `StandardScaler()`-scaled for `LogisticRegression`. |
+| Model selection | Stratified 5-fold cross-validation on the training split only (`RANDOM_SEED = 42`). |
+| Selection rule | Highest mean 5-fold CV macro-F1 among learned candidates (`decision_tree < logistic_regression < random_forest < gradient_boosting`); candidates within `TIE_TOLERANCE = 0.005` count as tied and the simplest tied candidate wins. |
+| Final check | Selected model is fitted on the full training split and evaluated once on the untouched 1,000-row held-out test split. |
 
-Encoding `Goal` as an integer (for example Bulk=0, Cut=1, Maintain=2) would invent an order the categories don't have, which is why one-hot encoding is used. `Experience` has a natural order, but each level maps to its own template, so one-hot encoding avoids assuming the levels are evenly spaced.
+## Model selection (5-fold CV on the 4,000-row training split)
 
-## Model selection (5-fold CV on the training split)
+| Candidate | Type | Macro-F1 (mean ± std) | Accuracy (mean ± std) |
+|---|---|---|---|
+| Most-frequent class | baseline | 0.0218 ± 0.0001 | 0.1505 ± 0.0006 |
+| Stratified random guess | baseline | 0.0756 ± 0.0132 | 0.0890 ± 0.0130 |
+| Coarse rule lookup (`RuleBasedClassifier`) | baseline | 0.7943 ± 0.0130 | 0.7975 ± 0.0117 |
+| Logistic regression | learned | 0.8365 ± 0.0085 | 0.8308 ± 0.0102 |
+| Decision tree | learned | 0.8439 ± 0.0211 | 0.8498 ± 0.0200 |
+| **Random forest (200 trees, min_samples_leaf=2)** | learned | **0.9161 ± 0.0084** | **0.9197 ± 0.0095** |
+| Gradient boosting (150 trees, max_depth=3) | learned | 0.9172 ± 0.0079 | 0.9225 ± 0.0095 |
 
-| Candidate | Type | Features | Macro-F1 (mean ± std) | Accuracy |
+`random_forest` (`RandomForestClassifier`, model version `v2-random_forest-0e9c0216`) achieves CV macro-F1 **0.9161**, which is within `TIE_TOLERANCE = 0.005` of `gradient_boosting` (**0.9172**), so parsimony selects parallel bagging (`random_forest`) over sequential boosting (`gradient_boosting`), outperforming both a single `DecisionTreeClassifier` (0.8439) and the coarse `RuleBasedClassifier` (0.7943).
+
+## Held-out test set (1,000 rows, evaluated once)
+
+| Model | Accuracy | Macro Precision | Macro Recall | Macro-F1 |
 |---|---|---|---|---|
-| Most-frequent class | baseline | none | 0.0243 ± 0.0003 | 0.1230 |
-| Stratified random guess | baseline | none | 0.1080 ± 0.0103 | 0.1079 |
-| Rule lookup | baseline | goal, experience | 1.0000 ± 0.0000 | 1.0000 |
-| **Decision tree** | learned | goal, experience | **1.0000 ± 0.0000** | 1.0000 |
-| Logistic regression | learned | goal, experience | 1.0000 ± 0.0000 | 1.0000 |
-| Random forest | learned | goal, experience | 1.0000 ± 0.0000 | 1.0000 |
-| Random forest | learned | weight, height, BMI | 0.0607 ± 0.0128 | 0.0618 |
-| Logistic regression | learned | all five | 1.0000 ± 0.0000 | 1.0000 |
-| Random forest | learned | all five | 1.0000 ± 0.0000 | 1.0000 |
+| **RandomForestClassifier (served)** | **0.9270** | **0.9284** | **0.9219** | **0.9244** |
+| Coarse rule baseline | 0.7920 | 0.7942 | 0.8223 | 0.7891 |
+| Stratified random guess | 0.0930 | 0.0767 | 0.0776 | 0.0770 |
 
-Every learned model that sees goal and experience ties at 1.0. The selection rule picks the **decision tree on goal and experience**. Adding weight, height and BMI does not improve the score. Given only those three features, a random forest does worse than random guessing, because it fits noise.
+- Label audit confirms `label_is_deterministic_in_categorical_features: false` (up to 4 distinct plans per categorical cell) and `fraction_rows_matching_clean_rule: 0.93`.
 
-## Selected model
+## Feature relevance (held-out permutation importance)
 
-The saved model is a `DecisionTreeClassifier` with depth 4 and 9 leaves, one leaf per plan. Its learned rules are shown condensed below; the full text is in `reports/evaluation_results.json` under `deployed_model.rules`:
+Measured on the 1,000-row held-out test set using `permutation_importance(..., scoring="f1_macro", n_repeats=10)`:
 
-```text
-Experience_Beginner <= 0.5
-├── Goal_Cut <= 0.5
-│   ├── Goal_Bulk <= 0.5   → Experience_Advanced ? Maintenance_Advanced : Maintenance_Intermediate
-│   └── Goal_Bulk  > 0.5   → Experience_Intermediate ? MuscleGain_Intermediate : MuscleGain_Advanced
-└── Goal_Cut  > 0.5        → Experience_Advanced ? FatLoss_Advanced : FatLoss_Intermediate
-Experience_Beginner > 0.5
-├── Goal_Maintain > 0.5    → Maintenance_Beginner
-└── Goal_Cut ? FatLoss_Beginner : MuscleGain_Beginner
-```
+| Feature | Macro-F1 Drop (mean ± std) |
+|---|---|
+| `Goal` | 0.4833 ± 0.0094 |
+| `DaysPerWeek` | 0.3290 ± 0.0153 |
+| `Equipment` | 0.2465 ± 0.0092 |
+| `BMI` | 0.2074 ± 0.0079 |
+| `Experience` | 0.1559 ± 0.0108 |
+| `Age` | 0.0943 ± 0.0052 |
+| `Weight` | -0.0011 ± 0.0017 |
+| `Height` | -0.0014 ± 0.0007 |
+| **Grouped (`Weight + Height + BMI`)** | **0.2123 ± 0.0094** |
 
-The model is fully readable: it reproduces the goal × experience mapping and nothing else.
-
-## Held-out test set (380 rows, evaluated once)
-
-| Model | Accuracy | Macro precision | Macro recall | Macro-F1 |
-|---|---|---|---|---|
-| Decision tree (served) | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| Rule lookup | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
-| Stratified random guess | 0.1000 | 0.0995 | 0.1001 | 0.0989 |
-
-- Each class has 37–47 test rows, and every class scores precision, recall and F1 of 1.00.
-- The confusion matrix is diagonal.
-- The served model agrees with the rule lookup on 100% of test rows.
-
-## Feature relevance
-
-To check whether body measurements carry any signal, `evaluate_model.py` fits a random forest on **all five** features (training split) and measures each feature's contribution on the test split.
-
-| | Weight | Height | BMI | Goal | Experience |
-|---|---|---|---|---|---|
-| Permutation importance (macro-F1 drop, 20 repeats) | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.0000 ± 0.0000 | 0.6699 ± 0.0229 | 0.6697 ± 0.0184 |
-| Impurity importance | 0.0047 | 0.0047 | 0.0062 | 0.15–0.16 per category | 0.16–0.19 per category |
-
-- **Grouped permutation:** shuffling weight, height and BMI together, which keeps their correlation intact, also lowers macro-F1 by 0.0000.
-- **Impurity importance is small but non-zero:** a forest still splits on noise features, which is why permutation importance on held-out data is the measure used to make decisions.
-- **Positive control:** `tests/test_training.py` builds a label that really depends on BMI and checks that the same permutation method detects it. So the zero result above reflects the data, not a broken measurement.
-- **Input sweep:** the served model was evaluated on every goal × experience combination across the full range the API accepts, from 20 to 300 kg and 100 to 250 cm in steps of 2. That is 96,444 inputs. No prediction differs from the rule lookup.
-
-## Interpretation
-
-- **The 1.0 scores show the model learned the plan mapping, not that it predicts well.** The labels are defined by goal and experience, so any model that sees those two fields can score perfectly.
-- **A lookup table performs identically.** A trained model is used so the project demonstrates a complete train → evaluate → serve workflow, and the decision tree is the closest learned equivalent of that table.
-- **The inputs that matter are goal and experience.** Weight, height and BMI add no information in this data.
-- **Real-world evidence is still missing.** Showing that recommendations are personalized or effective would require real data with outcomes that are not already determined by the inputs, such as progress, adherence or coach-assigned plans.
+Input sweeps in `evaluate_model.py` verify that varying `BMI` (2 distinct plans), `Age` (2 distinct plans), `DaysPerWeek` (3 distinct plans), and `Equipment` (2 distinct plans) directly changes the deployed model's predictions.
 
 ## Reproducing
 
@@ -102,5 +69,3 @@ python train_model.py
 python evaluate_model.py
 python -m pytest -q
 ```
-
-Seed 42 is used for the data generator, the split, the CV folds, the models and permutation importance. With the pinned versions in `requirements.txt`, the dataset and `artifacts/workout_pipeline.joblib` rebuild byte-for-byte. `model_metadata.json` records the dataset hash, library versions and a training timestamp.

@@ -1,19 +1,24 @@
 const SelectField = ({
+  id,
   label,
   value,
   onChange,
   options,
 }) => {
   return (
-    <div className="flex flex-col gap-2">
-      <label className="text-xs font-semibold uppercase tracking-[0.12em] text-gray-400">
+    <div className="flex flex-col gap-1.5">
+      <label
+        htmlFor={id}
+        className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5C5A55]"
+      >
         {label}
       </label>
 
       <select
+        id={id}
         value={value}
         onChange={onChange}
-        className="rounded-lg border border-gray-700 bg-[#111118] px-4 py-3 text-white outline-none transition focus:border-lime-300 focus:ring-2 focus:ring-lime-300/20"
+        className="rounded-[2px] border border-[#D6D2C9] bg-[#F9F7F3] px-3.5 py-2.5 text-sm font-medium text-[#161616] outline-none transition-colors focus:border-[#161616] focus:bg-[#F5F3EE]"
       >
         {options.map((item) => (
           <option key={item.value} value={item.value}>

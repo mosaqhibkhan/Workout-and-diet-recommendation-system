@@ -12,7 +12,8 @@ def df():
     return pd.read_csv(DATA_PATH)
 
 
-def test_committed_dataset_is_reproducible_from_generator(df):
+def test_committed_dataset_has_5000_rows_and_is_reproducible(df):
+    assert len(df) == 5000
     pd.testing.assert_frame_equal(df, generate(), check_dtype=False)
 
 
@@ -26,10 +27,13 @@ def test_committed_dataset_passes_validation(df):
     (lambda d: d.assign(Height=d["Height"].astype(str)), "not numeric"),
     (lambda d: d.assign(Goal=d["Goal"].replace("Cut", "Shred")), "Unknown values in 'Goal'"),
     (lambda d: d.assign(Experience=d["Experience"].replace("Beginner", "Pro")), "Unknown values in 'Experience'"),
-    (lambda d: d.assign(Plan=d["Plan"].replace("FatLoss_Beginner", "Yoga")), "Unknown values in 'Plan'"),
+    (lambda d: d.assign(Equipment=d["Equipment"].replace("gym", "kettlebell")), "Unknown values in 'Equipment'"),
+    (lambda d: d.assign(Plan=d["Plan"].replace("FullBody_Cut", "Yoga")), "Unknown values in 'Plan'"),
     (lambda d: d.assign(Weight=d["Weight"] * 10), "Weight outside"),
     (lambda d: d.assign(Height=d["Height"] / 10), "Height outside"),
     (lambda d: d.assign(BMI=d["BMI"] + 1), "BMI inconsistent"),
+    (lambda d: d.assign(Age=10), "Age must be integer"),
+    (lambda d: d.assign(DaysPerWeek=7), "DaysPerWeek must be in"),
 ])
 def test_validation_rejects_invalid_data(df, mutate, message):
     with pytest.raises(DataValidationError, match=message):

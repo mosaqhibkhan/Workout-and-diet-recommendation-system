@@ -1,22 +1,22 @@
-# Workout & Diet Recommendation System — 7-day workout and diet plans from a React, Express and Flask/scikit-learn stack
+# Workout & Diet Recommendation System
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
-![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-22.9%2B-339933?logo=nodedotjs&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=nodedotjs&logoColor=white)
 ![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
-![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3.1-000000?logo=flask&logoColor=white)
 ![scikit-learn](https://img.shields.io/badge/scikit--learn-1.7-F7931E?logo=scikitlearn&logoColor=white)
-![pytest](https://img.shields.io/badge/pytest-61_passed-brightgreen?logo=pytest&logoColor=white)
-![node:test](https://img.shields.io/badge/node%3Atest-37_passed-brightgreen?logo=nodedotjs&logoColor=white)
+![SciPy](https://img.shields.io/badge/SciPy-1.15-8CAAE6?logo=scipy&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-node%3Asqlite-003B57?logo=sqlite&logoColor=white)
+![ML tests](https://img.shields.io/badge/ML_tests-87_passed-brightgreen?logo=pytest&logoColor=white)
+![Backend tests](https://img.shields.io/badge/Backend_tests-62_passed-brightgreen?logo=nodedotjs&logoColor=white)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
-A user enters weight, height, a fitness goal (Cut, Bulk, Maintain) and an experience level, and gets back a 7-day workout schedule and a diet template. A scikit-learn pipeline served by Flask picks one of nine workout plans. The Express API validates the input, calls the model, and returns the matching hard-coded workout and diet templates. The project is built around **validation at every service boundary**, a **strict contract between model output and templates**, and a **seeded, reproducible train → evaluate → serve pipeline** with documented evaluation. The training data is synthetic and its labels depend only on goal and experience, so weight and height do not change the result. [`ml-service/MODEL_EVALUATION.md`](ml-service/MODEL_EVALUATION.md) measures and documents this.
+A three-service local web application that pairs an 8-feature **scikit-learn** `RandomForestClassifier` (selecting from 12 canonical 7-day workout schedules) with a **Mifflin-St Jeor + SciPy linear-programming meal optimizer** over a 48-food catalog (`veg`, `eggetarian`, `non_veg`), **SQLite** persistence (`node:sqlite`) for closed-loop user feedback, a **SHA-256 LRU response cache**, and end-to-end **`X-Request-ID`** request tracing. Every service runs locally on development ports (`:5173`, `:3000`, `:5001`) with zero external database daemons, Docker configurations, or cloud deployments.
 
-> **Stack:** React 19 + Vite 8 + Tailwind 4 · Express 5 · Flask 3 + scikit-learn 1.7 — **Core:** ML-selected 7-day workout plan, goal-based diet template, three-layer input validation, reproducible synthetic-data training and evaluation.
+> **Project brief:** React 19 + Vite 8 + Tailwind CSS v4 frontend, Express 5 API gateway with built-in SQLite persistence and LRU caching, and Flask 3.1 ML + HiGHS linear-programming microservice backed by three-layer input validation and a reproducible synthetic training and evaluation pipeline.
 
-**Repository:** [github.com/mosaqhibkhan/Workout-and-diet-recommendation-system](https://github.com/mosaqhibkhan/Workout-and-diet-recommendation-system) · No live demo (the project runs locally; there is no deployment config)
+**Repository:** [github.com/mosaqhibkhan/Workout-and-diet-recommendation-system](https://github.com/mosaqhibkhan/Workout-and-diet-recommendation-system) · Runs locally only (no live hosted demo).
 
 ---
 
@@ -26,15 +26,14 @@ A user enters weight, height, a fitness goal (Cut, Bulk, Maintain) and an experi
 - [Features](#features)
 - [Architecture](#architecture)
 - [Project structure](#project-structure)
-- [Data model](#data-model)
+- [The data model](#the-data-model)
 - [What happens when a user generates a plan](#what-happens-when-a-user-generates-a-plan)
 - [Topic map: where each concept lives](#topic-map-where-each-concept-lives)
-- [Deep dive: the model-to-template contract](#deep-dive-the-model-to-template-contract)
-- [Deep dive: model selection on rule-generated labels](#deep-dive-model-selection-on-rule-generated-labels)
-- [Security](#security)
+- [Machine learning pipeline & evaluation](#machine-learning-pipeline--evaluation)
+- [Dynamic nutrition & linear-programming meal optimizer](#dynamic-nutrition--linear-programming-meal-optimizer)
+- [Performance, caching, persistence & tracing](#performance-caching-persistence--tracing)
 - [API reference](#api-reference)
 - [Environment variables](#environment-variables)
-- [ML pipeline scripts](#ml-pipeline-scripts)
 - [Automated tests](#automated-tests)
 - [Design decisions](#design-decisions)
 - [Future improvements](#future-improvements)
@@ -45,132 +44,94 @@ A user enters weight, height, a fitness goal (Cut, Bulk, Maintain) and an experi
 
 **Requirements**
 
-| Tool | Version | Source |
-|---|---|---|
-| Python | 3.11+ (tested on 3.13.2) | `ml-service/requirements.txt` comment: pandas 3.x requires Python ≥ 3.11 |
-| Node.js | 22.9+ (tested on 22.18.0) | `backend/package.json` `engines`; `--env-file-if-exists` needs 22.9 |
-| npm | bundled with Node | |
+| Tool | Minimum | Tested On | Purpose |
+|---|---|---|---|
+| Python | 3.11+ | 3.13.2 | Flask 3.1, scikit-learn 1.7.2, SciPy 1.15.2, pandas 3.0.2 |
+| Node.js | 22.9+ | 22.18.0 | Express 5, built-in `node:sqlite`, `node --test`, `--env-file-if-exists` |
+| npm | bundled | bundled | Backend & frontend scripts |
 
-The trained model (`ml-service/artifacts/workout_pipeline.joblib`) is committed, so you don't need to train anything to run the app.
+The trained model artifact (`ml-service/artifacts/workout_pipeline.joblib`) and food catalog (`ml-service/data/foods.json`) are committed, so the app runs immediately after installing dependencies.
 
 ```bash
 git clone https://github.com/mosaqhibkhan/Workout-and-diet-recommendation-system.git
 cd Workout-and-diet-recommendation-system
 
-# 1. ML service
+# 1. ML & Optimization Service (:5001)
 cd ml-service
 python -m venv .venv
-source .venv/bin/activate              # PowerShell: .venv\Scripts\Activate.ps1   Git Bash: source .venv/Scripts/activate
+source .venv/bin/activate              # Windows PowerShell: .venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 cd ..
 
-# 2. Backend (the .env file is optional; the defaults match .env.example)
+# 2. Express Backend (:3000)
 cd backend
 npm install
 cp .env.example .env                   # PowerShell: Copy-Item .env.example .env
 cd ..
 
-# 3. Frontend (the .env.local file is optional)
+# 3. React Frontend (:5173)
 cd frontend
 npm install
 cp .env.example .env.local             # PowerShell: Copy-Item .env.example .env.local
 cd ..
 
-# 4. Run: one terminal per service, in this order
-cd ml-service && python ml_api.py      # http://127.0.0.1:5001  (venv active)
+# Run all three services in separate terminals
+cd ml-service && python ml_api.py      # http://127.0.0.1:5001
 cd backend && npm start                # http://127.0.0.1:3000
-cd frontend && npm run dev             # http://localhost:5173  <- open this
+cd frontend && npm run dev             # http://localhost:5173
 ```
 
-**Expected terminal output** (captured from real runs)
-
-```text
-# ml-service
- * Serving Flask app 'ml_api'
- * Debug mode: off
-WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
- * Running on http://127.0.0.1:5001
-Press CTRL+C to quit
-
-# backend ("…not found" appears only when no .env file exists)
-> workout-diet-backend@1.0.0 start
-> node --env-file-if-exists=.env app.js
-
-.env not found. Continuing without it.
-Server running on port 3000
-
-# frontend
-  VITE v8.2.0  ready in 786 ms
-
-  ➜  Local:   http://localhost:5173/
-  ➜  Network: use --host to expose
-```
-
-**Config errors.** If the model file is missing or invalid, the ML service still starts. It logs the cause, and `/health` and `/ml-predict` return `503`:
-
-```text
-[2026-11-08 17:03:19,966] ERROR in ml_api: Could not load model from nope.joblib: FileNotFoundError: [Errno 2] No such file or directory: 'nope.joblib'
-...
-127.0.0.1 - - [08/Nov/2026 17:03:20] "GET /health HTTP/1.1" 503 -
-```
-
-If the backend can't reach the ML service (wrong `ML_SERVICE_URL`, or Flask not running), it logs the axios error and the browser shows `Prediction failed`:
-
-```text
-Server running on port 3000
-connect ECONNREFUSED 127.0.0.1:5001
-```
-
-**Explore**
+**Verification & optional ML rebuild commands**
 
 ```bash
-# ML service tests (no running services needed)
+# ML service tests (install pytest via requirements-dev.txt first)
 cd ml-service
 pip install -r requirements-dev.txt
 python -m pytest -q
 
-# Backend tests (uses an in-process fake ML service)
-cd backend
-npm test
-
-# Frontend lint and production build (there are no frontend unit tests)
-cd frontend
-npm run lint
-npm run build
-
-# Optional: regenerate data, retrain, re-evaluate (overwrites committed artifacts)
-cd ml-service
+# Optional: regenerate synthetic data, retrain, and re-evaluate
 python generate_synthetic_data.py
 python train_model.py
 python evaluate_model.py
+
+# Backend tests (in-memory SQLite + in-process fake Flask server)
+cd ../backend
+npm test
+
+# Frontend lint and production build
+cd ../frontend
+npm run lint
+npm run build
 ```
 
+**Expected terminal output**
+
 ```text
-# python -m pytest -q
-.............................................................            [100%]
-61 passed in 22.61s
+# ml-service (python ml_api.py)
+ * Serving Flask app 'ml_api'
+ * Running on http://127.0.0.1:5001
 
-# npm test (backend)
-# tests 37
-# pass 37
-# fail 0
+# backend (npm start)
+> workout-diet-backend@1.0.0 start
+> node --env-file-if-exists=.env app.js
+Server running on port 3000
 
-# npm run build (frontend, last lines)
-dist/assets/index-CJwjvdav.css    21.75 kB │ gzip:  5.10 kB
-dist/assets/index-CVzeyoJ2.js    200.23 kB │ gzip: 63.08 kB
-✓ built in 1.57s
+# frontend (npm run dev)
+  VITE v8.2.0  ready in ~800 ms
+  ➜  Local:   http://localhost:5173/
 ```
 
 ---
 
 ## Features
 
-| Role | What they can do |
+| Capability | Details |
 |---|---|
-| End user (browser) | Enter weight (kg), height (cm), goal and experience. Get one of 9 seven-day workout schedules and one of 3 diet templates (calorie range, macro split, five meals, hydration, foods to avoid). See inline errors for out-of-range input, an unreachable backend, or a failed prediction. |
-| Developer / ML maintainer | Regenerate the synthetic dataset, retrain with 5-fold CV model selection, run the held-out evaluation and feature-relevance analysis, and check service health through `GET /health` on both services. |
-
-**Platform-wide:** there are no accounts and no persistence. Every request is stateless and nothing the user enters is stored.
+| **Personalized Workout Classification** | Classifies 8 user features (`Weight`, `Height`, `BMI`, `Age`, `DaysPerWeek`, `Goal`, `Experience`, `Equipment`) into 12 canonical 7-day schedules via a 200-tree `RandomForestClassifier`. |
+| **Dynamic BMR/TDEE & LP Meal Optimization** | Computes Mifflin-St Jeor BMR, activity-adjusted TDEE, goal calorie targets (1,200 kcal floor), and gram-portioned macros across 4 meal slots (`50g–250g` bounds) using `scipy.optimize.linprog` (`highs`) with a proportional-scaling fallback. |
+| **Closed-Loop Plan Feedback** | Persists every generated recommendation and optional user feedback (`rating` 1–5, `difficulty`, `completed_week`) in local SQLite (`node:sqlite`) and exposes aggregate metrics at `GET /recommendations/stats`. |
+| **Request Caching & Tracing** | SHA-256 LRU cache (500 entries, 1h TTL) skips duplicate Flask calls (`X-Cache: HIT | MISS`), while `X-Request-ID` flows across Express and Flask with single-line JSON structured logs. |
+| **Editorial Responsive UI** | Warm off-white Swiss-utilitarian React 19 interface with 10 validated inputs, a one-click **Load Sample Profile** live demo trigger, flat architectural skeleton loaders, and **Terms of Service** / **Privacy Policy** modals. |
 
 ---
 
@@ -178,40 +139,53 @@ dist/assets/index-CVzeyoJ2.js    200.23 kB │ gzip: 63.08 kB
 
 ```mermaid
 flowchart LR
-  subgraph Browser["Browser (local Vite dev server, :5173)"]
-    UI["WorkoutForm.jsx<br/>handleSubmit()"]
-    CLIENT["services/api.js<br/>getWorkoutPlan()"]
+  subgraph Browser["Browser (React 19 + Vite 8, :5173)"]
+    UI["WorkoutForm.jsx<br/>10-field validation + Sample Demo"]
+    RES["Results.jsx<br/>Skeleton + WorkoutCard + DietCard + FeedbackCard"]
   end
 
-  subgraph Express["Express 5 API (local, :3000)"]
-    CORS["1. cors()<br/>CORS_ORIGIN allow-list"]
-    JSONP["2. express.json()"]
-    ROUTE["3. POST /predict<br/>field, category, range checks"]
-    GUARD["5. Plan allow-list<br/>Object.hasOwn(WORKOUT_PLANS)"]
-    TPL[("WORKOUT_PLANS / DIET_PLANS<br/>in-memory constants")]
-    ERR["Error middleware<br/>JSON error body"]
+  subgraph Express["Express 5 API (:3000)"]
+    CORS["cors()<br/>exposes X-Request-ID, X-Cache"]
+    TRACE["X-Request-ID middleware<br/>+ JSON structured logs"]
+    VAL_E["POST /predict validation<br/>10 fields, types, ranges"]
+    LRU["SHA-256 LRU Cache<br/>max 500, 1h TTL"]
+    GUARD["Object.hasOwn(WORKOUT_PLANS)<br/>12 plans x 7 days"]
+    SQL[("node:sqlite<br/>recommendations & plan_feedback")]
+    ERR["JSON Error Middleware<br/>400 / 500"]
   end
 
-  subgraph Flask["Flask 3 ML service (local, 127.0.0.1:5001)"]
-    MLR["4. POST /ml-predict<br/>parse_number(), category checks"]
+  subgraph Flask["Flask ML & Optimizer Service (127.0.0.1:5001)"]
+    VAL_F["POST /ml-predict validation<br/>parse_number(), parse_int()"]
     FEAT["build_features()<br/>compute_bmi()"]
-    MODEL[("artifacts/workout_pipeline.joblib<br/>OneHotEncoder + DecisionTree")]
+    MODEL[("RandomForest Pipeline<br/>workout_pipeline.joblib")]
+    LP["SciPy linprog Optimizer<br/>Mifflin-St Jeor + foods.json (48 items)"]
   end
 
-  UI --> CLIENT -->|"POST JSON"| CORS --> JSONP --> ROUTE
-  ROUTE -->|"axios, 10 s timeout"| MLR --> FEAT --> MODEL
-  MLR -->|"plan label"| GUARD --> TPL
-  TPL -->|"plan, workout, diet, message"| CLIENT
-  JSONP -.->|"malformed JSON"| ERR
+  subgraph Offline["Offline ML Pipeline (ml-service/)"]
+    GEN["generate_synthetic_data.py<br/>5,000 rows, ~7% boundary noise"]
+    TRN["train_model.py<br/>5-fold CV + TIE_TOLERANCE=0.005"]
+    EVL["evaluate_model.py<br/>holdout + permutation importance"]
+    GEN --> TRN --> EVL
+    TRN -.->|"saves artifact at build time"| MODEL
+  end
+
+  UI -->|"POST /predict"| CORS --> TRACE --> VAL_E --> LRU
+  LRU -->|"MISS (X-Request-ID, 10s timeout)"| VAL_F --> FEAT --> MODEL
+  VAL_F --> LP
+  MODEL -->|"plan + model_version"| GUARD
+  LP -->|"nutrition JSON"| GUARD
+  LRU -->|"HIT (skips Flask)"| SQL
+  GUARD --> SQL -->|"recommendationId + workout + nutrition"| RES
+  RES -->|"POST /recommendations/:id/feedback"| SQL
+  VAL_E -.->|"malformed JSON"| ERR
 ```
 
-| Layer | Purpose |
+| Layer | Responsibility |
 |---|---|
-| React frontend (`frontend/src`) | Collects the four inputs, checks ranges before sending, shows loading and error states, and renders the plan, workout and diet cards. |
-| API client (`services/api.js`) | Calls `POST /predict` at `VITE_API_URL` and turns network errors and non-2xx responses into user-facing messages. |
-| Express API (`backend/app.js`) | CORS, JSON parsing, input validation, the call to the ML service, the plan allow-list, template lookup, and JSON error responses. |
-| Flask ML service (`ml-service/ml_api.py`) | Loads and checks the trained pipeline once at startup, validates input again, builds the feature row and returns `{ "plan": ... }`. |
-| Shared ML code (`ml-service/workout_ml.py`) | Feature names, categories, ranges, BMI, data validation, candidate pipelines and model selection, used by training, evaluation and serving. |
+| **`frontend/`** | React 19 + Vite 8 + Tailwind CSS v4 client collecting 10 inputs, checking ranges client-side, offering a one-click Sample Profile trigger, displaying flat skeleton loaders while loading, and rendering the 7-day workout table, 4-meal LP diet breakdown, feedback card, and legal modals. |
+| **`backend/`** | Express 5 gateway handling CORS, `X-Request-ID` tracing, 10-field validation, SHA-256 LRU caching, Flask HTTP calls (`axios`, 10s timeout), `Object.hasOwn` template allow-listing, SQLite persistence, and `/recommendations/stats` + `/feedback`. |
+| **`ml-service/`** | Flask 3.1 service loading the frozen `workout_pipeline.joblib` at startup, running independent validation, predicting the workout split, and solving the 4-meal Linear Program over `data/foods.json`. |
+| **SQLite (`node:sqlite`)** | Zero-daemon embedded database (`backend/data/recommendations.db` locally; `:memory:` in tests) storing `recommendations` and `plan_feedback`. |
 
 ---
 
@@ -220,103 +194,96 @@ flowchart LR
 ```text
 Workout-and-diet-recommendation-system/
 ├── backend/
-│   ├── app.js                    # Express app: config, CORS, /predict validation, ML call, plan allow-list, templates, error handler
-│   ├── package.json              # start/dev/test scripts; Node >= 22.9
-│   ├── .env.example              # PORT, ML_SERVICE_URL, CORS_ORIGIN
+│   ├── app.js                       # Express 5 app factory, tracing, LRU cache, /predict, /feedback, /stats, /health
+│   ├── cache.js                     # LRUCache (500 entries, 1h TTL) and SHA-256 buildCacheKey()
+│   ├── db.js                        # node:sqlite wrapper: recommendations & plan_feedback schema, stats queries
+│   ├── package.json                 # Node >= 22.9, Express 5, axios, cors, node --test
+│   ├── .env.example                 # PORT, ML_SERVICE_URL, CORS_ORIGIN, DB_PATH
 │   └── test/
-│       ├── app.test.js           # 33 tests against a fake ML server: validation, 9 plan mappings, response shape, ML failures
-│       ├── cors.test.js          # 3 tests with CORS_ORIGIN set (allowed, blocked, preflight)
-│       └── ml-unavailable.test.js # 1 test: ML port closed -> 500, backend stays up
+│       ├── app.test.js              # 58 tests: 10-field validation, 12 plans, LRU cache, SQLite feedback/stats, tracing, ML errors
+│       ├── cors.test.js             # 3 tests: CORS_ORIGIN allow/block/preflight behavior
+│       └── ml-unavailable.test.js   # 1 test: closed ML port -> 500 Prediction failed, /health stays 200
 ├── frontend/
-│   ├── index.html                # Vite entry HTML
-│   ├── vite.config.js            # React plugin, React Compiler (Babel preset), Tailwind plugin
-│   ├── eslint.config.js          # ESLint flat config: recommended + react-hooks + react-refresh
-│   ├── .env.example              # VITE_API_URL
+│   ├── index.html                   # Vite HTML shell
+│   ├── vite.config.js               # React + React Compiler + Tailwind CSS v4 Vite config
+│   ├── eslint.config.js             # ESLint flat config (recommended + react-hooks + react-refresh)
+│   ├── public/favicon.svg           # Geometric editorial SVG icon
+│   ├── .env.example                 # VITE_API_URL
 │   └── src/
-│       ├── main.jsx              # createRoot, CSS and font imports
-│       ├── App.jsx               # Page shell: background, Header, WorkoutForm
-│       ├── index.css             # Tailwind import, fadeIn keyframes, page background
-│       ├── services/api.js       # getWorkoutPlan(): fetch POST /predict, error mapping
+│       ├── main.jsx                 # Self-hosted DM Sans (400/500/700) & Bebas Neue imports
+│       ├── index.css                # Warm paper canvas (#F5F3EE), charcoal ink (#161616), .font-display
+│       ├── App.jsx                  # Flex shell: Header, WorkoutForm, Footer
+│       ├── services/api.js          # getWorkoutPlan() and submitPlanFeedback()
 │       └── components/
-│           ├── layout/Header.jsx           # Title block
+│           ├── layout/
+│           │   ├── Header.jsx       # Swiss editorial masthead
+│           │   ├── Footer.jsx       # Legal notice bar with Terms & Privacy triggers
+│           │   └── LegalModal.jsx   # Accessible Terms of Service & Privacy Policy modal
 │           ├── features/workout/
-│           │   ├── WorkoutForm.jsx         # Form state, client validation, submit, scroll to results
-│           │   ├── Results.jsx             # Renders nothing until a result exists
-│           │   ├── PlanHero.jsx            # Plan name ("FatLoss_Beginner" -> "FatLoss Beginner") and message
-│           │   ├── WorkoutCard.jsx / WorkoutList.jsx  # Day-by-day schedule; rest days greyed out
-│           │   └── DietCard.jsx / DietList.jsx        # Key/value diet template
+│           │   ├── WorkoutForm.jsx  # 12-col asymmetric layout, 10 inputs, validation, Load Sample Profile
+│           │   ├── Results.jsx      # Standby view, ResultsSkeleton, or live PlanHero + cards + FeedbackCard
+│           │   ├── ResultsSkeleton.jsx # Shimmer-free flat skeleton matching PlanHero, WorkoutCard, DietCard
+│           │   ├── PlanHero.jsx     # Plan title, message, modelVersion metadata
+│           │   ├── WorkoutCard.jsx / WorkoutList.jsx  # 7-day table with DAY 01..07 & REST tags
+│           │   ├── DietCard.jsx / DietList.jsx        # BMR/TDEE/Target strip, macro targets, 4-meal gram breakdown
+│           │   └── FeedbackCard.jsx # 1-5 rating stars, difficulty pills, completed-week toggle
 │           └── ui/
-│               ├── Button.jsx              # Disabled with Spinner while loading
-│               ├── InputField.jsx          # Labelled input (min/max/step props exist but are not passed)
-│               ├── SelectField.jsx         # Labelled select
-│               ├── ErrorAlert.jsx          # Renders nothing when message is empty
-│               └── Spinner.jsx             # CSS spinner
+│               ├── Button.jsx / ErrorAlert.jsx / InputField.jsx / SelectField.jsx
 ├── ml-service/
-│   ├── ml_api.py                 # Flask app factory: load_model() checks, parse_number(), /ml-predict, /health
-│   ├── workout_ml.py             # Shared constants, compute_bmi, build_features, validate_dataset, candidates, select_model
-│   ├── generate_synthetic_data.py# Writes data/synthetic_workout_plans.csv (seed 42, 2,000 rows)
-│   ├── train_model.py            # Validate -> dedupe -> split -> CV select -> fit -> save model + metadata
-│   ├── evaluate_model.py         # Label audit, held-out metrics, permutation importance, input sweep -> reports/
-│   ├── data/synthetic_workout_plans.csv   # Committed synthetic dataset
+│   ├── workout_ml.py                # 8-feature schema, 12 PLANS, validation, encoders, CV select_model()
+│   ├── diet_optimizer.py            # Mifflin-St Jeor BMR/TDEE, macro targets, HiGHS LP meal solver + fallback
+│   ├── ml_api.py                    # Flask app factory, X-Request-ID hooks, /ml-predict, /health
+│   ├── generate_synthetic_data.py   # 5,000-row correlated synthetic generator with ~7% boundary noise
+│   ├── train_model.py               # Validate -> dedupe -> 80/20 split -> 5-fold CV -> save joblib & metadata
+│   ├── evaluate_model.py            # Label audit, held-out metrics, permutation importance, input sweeps
+│   ├── data/
+│   │   ├── synthetic_workout_plans.csv # Committed 5,000-row dataset (seed=42)
+│   │   └── foods.json               # 48 Indian & global whole foods (breakfast, lunch, snack, dinner)
 │   ├── artifacts/
-│   │   ├── workout_pipeline.joblib        # Served model
-│   │   └── model_metadata.json            # CV scores, selected model, dataset SHA-256, library versions
-│   ├── reports/evaluation_results.json    # Output of evaluate_model.py
-│   ├── DATASET_CARD.md           # How the dataset is generated and what it can't be used for
-│   ├── MODEL_EVALUATION.md       # Selection method, results and interpretation
-│   ├── requirements.txt          # Pinned runtime deps (Flask, scikit-learn, pandas, numpy, scipy, joblib)
-│   ├── requirements-dev.txt      # + pytest
+│   │   ├── workout_pipeline.joblib  # Frozen ColumnTransformer + RandomForestClassifier pipeline
+│   │   └── model_metadata.json      # Model version, CV scores, feature list, dataset SHA-256
+│   ├── reports/evaluation_results.json # Held-out scores, confusion matrix, permutation importance
+│   ├── DATASET_CARD.md              # Synthetic data generation & class distribution card
+│   ├── MODEL_EVALUATION.md          # Model selection, held-out results & permutation importance report
+│   ├── requirements.txt             # Pinned Flask, scikit-learn, scipy, numpy, pandas, joblib
+│   ├── requirements-dev.txt         # + pytest
 │   └── tests/
-│       ├── conftest.py           # Puts ml-service/ on sys.path
-│       ├── test_api.py           # 37 tests: endpoint validation, model-load failures, CORS off, route list
-│       ├── test_data.py          # 14 tests: dataset reproducibility, validation rules, dedupe, split
-│       └── test_training.py      # 10 tests: reproducible training, round-trip, selection, evaluation, positive control
-├── .gitattributes                # CSV kept byte-identical across OSes; .joblib/.pkl binary
-├── .gitignore                    # Ignores .env / .env.* (keeps .env.example), venvs, dist, caches
-└── LICENSE                       # MIT
+│       ├── conftest.py              # Adds ml-service/ to sys.path
+│       ├── test_api.py              # 46 tests: Flask validation, nutrition payload, X-Request-ID, 503 guards, no CORS
+│       ├── test_data.py             # 17 tests: 5,000-row reproducibility, validation errors, dedupe, split
+│       ├── test_diet_optimizer.py   # 14 tests: catalog completeness, BMR/TDEE, 1200 floor, LP bounds, diet filtering, fallback
+│       └── test_training.py         # 10 tests: training reproducibility, round-trip, parsimony selection, permutation importance
+├── .gitattributes                   # Preserves \n CSV line endings and binary .joblib files
+└── .gitignore                       # Ignores node_modules, venvs, dist, *.db, backend/data/
 ```
 
 ---
 
-## Data model
+## The data model
 
-There is no database. The data is the committed training CSV plus two in-memory template objects in `backend/app.js`. The model's class labels must equal the keys of `WORKOUT_PLANS`, and both services enforce that.
+SQLite persistence (`backend/db.js` via `node:sqlite`) stores every generated recommendation and any linked post-plan user feedback using foreign-key enforcement (`PRAGMA foreign_keys = ON`):
 
 ```mermaid
 erDiagram
-  TRAINING_ROW {
-    float Weight "kg, generated 50-100"
-    float Height "cm, generated 150-190"
-    float BMI "compute_bmi(Weight, Height), 2 dp"
-    string Goal "Cut, Bulk or Maintain"
-    string Experience "Beginner, Intermediate or Advanced"
-    string Plan FK "target, one of 9 labels"
+  RECOMMENDATION ||--o{ PLAN_FEEDBACK : "receives"
+  RECOMMENDATION {
+    TEXT id PK "UUID v4"
+    TEXT request_id "X-Request-ID trace UUID"
+    TEXT inputs_json "Normalized 10-field JSON"
+    TEXT predicted_plan "One of 12 canonical WORKOUT_PLANS keys"
+    TEXT nutrition_json "BMR, TDEE, macros_g, 4-meal LP breakdown"
+    TEXT model_version "e.g. v2-random_forest-0e9c0216"
+    TEXT created_at "ISO-8601 UTC timestamp"
   }
-  WORKOUT_PLANS {
-    string plan_name PK "e.g. FatLoss_Beginner, 9 keys"
-    string Day_1 "exercise text"
-    string Day_7 "Day 1 to Day 7, all strings"
+  PLAN_FEEDBACK {
+    TEXT id PK "UUID v4"
+    TEXT recommendation_id FK "References RECOMMENDATION(id)"
+    INTEGER rating "Integer 1 to 5"
+    TEXT difficulty "too_easy | just_right | too_hard"
+    INTEGER completed_week "0 or 1 (boolean)"
+    TEXT created_at "ISO-8601 UTC timestamp"
   }
-  DIET_PLANS {
-    string goal PK "Cut, Bulk or Maintain"
-    string Calories "text range, not computed"
-    string Macros "protein, carbs, fat split"
-    string Breakfast "plus Mid-Morning, Lunch, Evening Snack, Dinner"
-    string Hydration "litres per day"
-    string Avoid "foods to limit"
-  }
-  PREDICTION_RESPONSE {
-    string plan FK "model output, allow-listed"
-    object workout "WORKOUT_PLANS[plan]"
-    object diet "DIET_PLANS[request goal]"
-    string message "fixed text"
-  }
-  TRAINING_ROW }o--|| WORKOUT_PLANS : "Plan names"
-  PREDICTION_RESPONSE }o--|| WORKOUT_PLANS : "plan keys into"
-  PREDICTION_RESPONSE }o--|| DIET_PLANS : "request goal keys into"
 ```
-
-Dataset facts from `artifacts/model_metadata.json`: 2,000 rows generated, 100 exact duplicates dropped, 1,900 kept, stratified 1,520 / 380 train/test split, class imbalance ratio 1.304. **Indexes:** none apply, because nothing is stored in a database.
 
 ---
 
@@ -324,39 +291,30 @@ Dataset facts from `artifacts/model_metadata.json`: 2,000 rows generated, 100 ex
 
 | # | Step | Technique |
 |---|---|---|
-| 1 | `WorkoutForm.handleSubmit()` converts the inputs with `Number()`, rejects empty, zero or `NaN` values (`!w \|\| !h`), and checks 20–300 kg and 100–250 cm. | Client-side validation with early return; no request is sent on failure. |
-| 2 | `setLoading(true)` disables `Button` and shows `Spinner`. | Blocks double submission while the request is in flight. |
-| 3 | `getWorkoutPlan()` sends `POST ${VITE_API_URL}/predict` with `{ weight, height, goal, experience }`. A rejected `fetch` becomes "Could not reach the server…". | Network errors mapped to readable messages. |
-| 4 | `cors()` checks `Origin` against `CORS_ORIGIN` (any origin if it is unset) and answers preflight with `204`. | Origin allow-list from env. |
-| 5 | `express.json()` parses the body. Malformed JSON goes to the error middleware and returns **`400`** `{"error":"Invalid JSON body."}`. | Body parsing with a JSON error handler instead of Express's HTML page. |
-| 6 | The `/predict` handler checks the body exists, loops over the required fields, trims and allow-lists `goal` and `experience`, coerces numbers, rejects `NaN`, then checks ranges. Any failure returns **`400`** before the ML service is called. | Fail-fast validation; tests assert the fake ML server received zero requests. |
-| 7 | `` axios.post(`${ML_SERVICE_URL}/ml-predict`, …, { timeout: 10000 }) `` sends the normalized numeric values. | Service-to-service call with a 10 s timeout. |
-| 8 | Flask `predict()` returns **`503`** if no model is loaded. It then requires a JSON object (`get_json(silent=True)`), checks required fields, runs `parse_number()` (rejects booleans, non-finite and out-of-range values) and the category allow-lists. | Second, independent validation layer. |
-| 9 | `build_features()` builds a one-row `DataFrame` with `BMI` from `compute_bmi()`, the same function training uses. | No training/serving skew in feature engineering. |
-| 10 | `model.predict(features)` runs the pipeline (fixed-category `OneHotEncoder` + `DecisionTreeClassifier`) and returns `{"plan": "<label>"}`. | Frozen artifact; nothing is trained at serve time. |
-| 11 | Express requires `typeof plan_name === "string"` and `Object.hasOwn(WORKOUT_PLANS, plan_name)`, and throws otherwise. | Allow-list of model output; no inherited prototype keys. |
-| 12 | The handler returns `{ plan, workout: WORKOUT_PLANS[plan], diet: DIET_PLANS[goal], message }`. The diet comes from the request's goal, not from the model. | Template lookup; diet is rule-based. |
-| 13 | The client parses with `response.json().catch(() => null)` and throws `data.error` on non-2xx. On success, `setResult()` renders `Results`, and a `useEffect` scrolls it into view. | Defensive parsing; effect keyed on `result`. |
+| 1 | `WorkoutForm.jsx` collects all 10 inputs (or loads the one-click Sample Profile) and checks weight (`20–300`), height (`100–250`), integer age (`16–80`), and days (`3, 4, 5, 6`). | Client-side fail-fast validation; sets `loading = true` to display `ResultsSkeleton` and prevent duplicate requests. |
+| 2 | `services/api.js` sends `POST /predict` to Express (`:3000`) with JSON payload. | Fetch wrapper maps network failures and non-2xx JSON errors into user-visible `ErrorAlert` messages. |
+| 3 | Express `cors()` and tracing middleware run. | Reads incoming `X-Request-ID` or assigns `crypto.randomUUID()`; logs single-line JSON metrics on response finish. |
+| 4 | `POST /predict` validates all 10 required fields, trims categories against allow-lists, parses finite numbers, and verifies integer rules. | Rejects invalid inputs with `400` before touching the cache or calling Flask. |
+| 5 | Express computes `buildCacheKey(normalizedInputs)` (SHA-256 over sorted keys) and queries `LRUCache`. | On **HIT**: sets `X-Cache: HIT` and skips Flask (`ml_latency_ms: 0`). On **MISS**: sets `X-Cache: MISS` after querying Flask. |
+| 6 | On cache miss, Express calls `POST http://127.0.0.1:5001/ml-predict` (`axios`, 10s timeout, forwarding `X-Request-ID`). | Service-to-service boundary with bounded latency and propagated trace ID. |
+| 7 | Flask `predict()` validates the 10 fields independently, runs `build_features()` + `RandomForestClassifier` pipeline, and executes `build_nutrition_plan()`. | Same `compute_bmi()` function as training prevents training/serving skew; LP solver optimizes meal grams in `[50g, 250g]`. |
+| 8 | Express checks `typeof plan === "string" && Object.hasOwn(WORKOUT_PLANS, plan)`, validates `model_version` and `nutrition`, and caches the result. | Strict prototype-safe allow-list guard prevents unexpected model strings or `Object.prototype` keys from reaching the UI. |
+| 9 | Express generates a fresh `recommendationId`, inserts the row into SQLite `recommendations`, and returns `{ recommendationId, plan, modelVersion, workout, nutrition, diet, message }`. | Every prediction (including cache hits) receives a unique persistent ID for the feedback loop. |
+| 10 | `Results.jsx` renders `PlanHero`, `WorkoutCard`, `DietCard`, and `FeedbackCard` (`key={result.recommendationId}`), which posts to `POST /recommendations/:id/feedback`. | Keyed mounting resets feedback UI state cleanly per recommendation without `useEffect` state resets. |
 
-There is no authentication step; the endpoint is public.
+### Edge cases the tests cover
 
-**Failure handling.** Every error inside the `/predict` handler, whether a connection refusal, timeout, non-2xx from Flask, non-JSON response or unknown plan, is caught, logged with `console.error(error.message)`, and returned as **`500`** `{"error":"Prediction failed"}`. The Flask service's own `400` messages are therefore not passed through to the user. The backend keeps serving after ML failures, which a test verifies.
-
-**Edge cases** (each one is covered by a test)
-
-| Situation | Behavior |
+| Scenario | Behavior |
 |---|---|
-| Any of `weight`, `height`, `goal`, `experience` missing | **`400`** `Missing field: '<field>'` (Express and Flask) |
-| `goal: "Shred"` / `experience: "Pro"` / `goal: null` | **`400`** `Invalid goal …` / `Invalid experience …` |
-| `weight: "abc"` | **`400`** at Express: `Weight and height must be numbers.` |
-| Weight 19 or 301, height 99 or 251 (Flask also: 19.9) | **`400`** range error |
-| Numeric strings (`"80"`, `"175.5"`) | Accepted and converted; Express forwards `80` as a number |
-| `NaN` / `Infinity` literals, `true`, `[175]`, `null` sent to Flask | **`400`** |
-| Malformed JSON, or a body without a JSON content type | **`400`** `Invalid JSON body.` (Express); **`400`** at Flask for non-object bodies, arrays and form data |
-| ML returns 500 or 400, drops the connection, sends no `plan`, an unknown plan, `"constructor"`, an array, or plain text | **`500`** `Prediction failed` |
-| ML service not listening | **`500`** `Prediction failed`; `GET /health` on the backend still returns `200` |
-| Model file missing, corrupt, or trained on the wrong feature columns | Flask starts; `/health` and `/ml-predict` return **`503`** `Model not loaded.` |
-| All 9 goal × experience combinations | Correct plan, matching workout template, diet chosen by goal |
+| Missing field or invalid category (`goal`, `experience`, `equipment`, `sex`, `activity_level`, `diet_type`) | `400` JSON error in both Express and Flask; zero ML requests sent by Express. |
+| Non-numeric, boolean, `NaN`, `Infinity`, float `age`/`days_per_week`, or out-of-range measurements | `400` JSON error; numeric strings (e.g. `"72"`, `"175.5"`) are parsed cleanly. |
+| Unknown plan, `"constructor"`, array plan, missing `nutrition`, or non-JSON ML response | Express catches and returns `500` `{"error": "Prediction failed"}` without leaking internals. |
+| Flask unreachable, closed port, or 500/400 response | Express returns `500` `{"error": "Prediction failed"}`; `GET /health` remains `200`. |
+| Missing, corrupt, or wrong-feature-schema `workout_pipeline.joblib` | Flask stays alive and returns `503` `{"error": "Model not loaded."}` on `/health` and `/ml-predict`. |
+| Infeasible LP bounds on extreme biometrics (e.g. 290 kg Bulk or 400 kcal synthetic target) | `diet_optimizer.py` switches to deterministic proportional scaling clamped to `[50g, 250g]` (`solver: "fallback"`). |
+| Repeated identical normalized inputs within 1 hour | `X-Cache: HIT` skips Flask, increments `/health` `cache.hits`, and still persists a distinct `recommendationId`. |
+| Invalid feedback (`rating` outside 1–5, float rating, invalid `difficulty`, non-boolean `completed_week`) | `400` JSON error from `POST /recommendations/:id/feedback`. |
+| Feedback submitted for unknown `recommendationId` | `404` `{"error": "Recommendation not found."}`. |
 
 ---
 
@@ -364,257 +322,157 @@ There is no authentication step; the endpoint is public.
 
 | Concept | Where |
 |---|---|
-| Configuration / env loading | `backend/app.js` top (`PORT`, `ML_SERVICE_URL`, `CORS_ORIGIN`); `node --env-file-if-exists=.env` in `backend/package.json`; `VITE_API_URL` in `frontend/src/services/api.js`; `MODEL_PATH`, `PORT` in `ml-service/ml_api.py` |
-| CORS | `backend/app.js` `app.use(cors(...))`; deliberately absent in `ml_api.py` `create_app()` |
-| Input validation, client | `WorkoutForm.jsx` `handleSubmit()` |
-| Input validation, API | `backend/app.js` `app.post("/predict")`, `VALID_GOALS`, `VALID_EXP` |
-| Input validation, ML | `ml_api.py` `parse_number()`, `predict()`; limits from `workout_ml.py` `WEIGHT_RANGE_KG`, `HEIGHT_RANGE_CM` |
-| Error handling | `backend/app.js` 4-argument error middleware (`entity.parse.failed` → 400, 5xx hidden); `try/catch` in `/predict`; `api.js` error mapping; `ErrorAlert.jsx` |
-| Graceful degradation | `ml_api.py` `create_app()` catches model-load errors → `503` from `/health` and `/ml-predict` |
-| Service contract checks | `ml_api.py` `load_model()` (feature names and classes); `backend/app.js` `Object.hasOwn(WORKOUT_PLANS, plan_name)` |
-| Timeouts | `backend/app.js` `axios.post(..., { timeout: 10000 })` |
-| Feature engineering | `workout_ml.py` `compute_bmi()`, `build_features()`, `_encoder()` |
-| Data validation and quality | `workout_ml.py` `validate_dataset()`, `data_quality_summary()`, `load_dataset()` (dedupe before split) |
-| Model selection | `workout_ml.py` `select_model()`, `learned_candidates()`, `baseline_candidates()`, `TIE_TOLERANCE` |
-| Baselines | `workout_ml.py` `RuleBasedClassifier`, `rule_based_plan()`; `DummyClassifier` candidates |
-| Reproducibility | `RANDOM_SEED = 42` in `workout_ml.py`; pinned `requirements.txt`; `.gitattributes`; dataset SHA-256 in `train_model.py` `sha256()` |
-| Model evaluation and explainability | `evaluate_model.py` `label_audit()`, `feature_relevance()`, `grouped_numeric_permutation()`, `input_sweep()`, `describe_model()` |
-| Loading state / double submit | `WorkoutForm.jsx` `loading` state → `Button.jsx` `disabled` |
-| Test doubles | `backend/test/app.test.js` fake Flask via `http.createServer`; `ml-unavailable.test.js` closed-port probe |
-| Process isolation for env-dependent tests | `cors.test.js`, `ml-unavailable.test.js` (each `node --test` file runs in its own process) |
-| App factory for testability | `ml_api.py` `create_app(model_path)`; `backend/app.js` exports `app` and only listens when `require.main === module` |
+| ML schema, 12 plans, encoders & CV parsimony selector | [`ml-service/workout_ml.py`](ml-service/workout_ml.py) |
+| Synthetic 5,000-row generator & ~7% boundary noise | [`ml-service/generate_synthetic_data.py`](ml-service/generate_synthetic_data.py) |
+| Model training, artifact serialization & metadata | [`ml-service/train_model.py`](ml-service/train_model.py), [`ml-service/artifacts/model_metadata.json`](ml-service/artifacts/model_metadata.json) |
+| Held-out evaluation, permutation importance & sweeps | [`ml-service/evaluate_model.py`](ml-service/evaluate_model.py), [`ml-service/reports/evaluation_results.json`](ml-service/reports/evaluation_results.json) |
+| BMR/TDEE, macro engine & SciPy HiGHS LP meal optimizer | [`ml-service/diet_optimizer.py`](ml-service/diet_optimizer.py) |
+| 48-item Indian & global whole-food nutrition catalog | [`ml-service/data/foods.json`](ml-service/data/foods.json) |
+| Three-layer input validation | [`WorkoutForm.jsx`](frontend/src/components/features/workout/WorkoutForm.jsx), [`backend/app.js`](backend/app.js), [`ml-service/ml_api.py`](ml-service/ml_api.py) |
+| SHA-256 LRU cache (500 entries, 1h TTL) | [`backend/cache.js`](backend/cache.js) |
+| `X-Request-ID` tracing & structured JSON logging | [`backend/app.js`](backend/app.js), [`ml-service/ml_api.py`](ml-service/ml_api.py) |
+| SQLite persistence & closed-loop feedback stats | [`backend/db.js`](backend/db.js), [`backend/app.js`](backend/app.js) |
+| Editorial Swiss UI, Sample Profile demo & skeleton loader | [`WorkoutForm.jsx`](frontend/src/components/features/workout/WorkoutForm.jsx), [`Results.jsx`](frontend/src/components/features/workout/Results.jsx), [`ResultsSkeleton.jsx`](frontend/src/components/features/workout/ResultsSkeleton.jsx), [`FeedbackCard.jsx`](frontend/src/components/features/workout/FeedbackCard.jsx) |
+| Terms of Service & Privacy Policy modals | [`Footer.jsx`](frontend/src/components/layout/Footer.jsx), [`LegalModal.jsx`](frontend/src/components/layout/LegalModal.jsx) |
 
 ---
 
-## Deep dive: the model-to-template contract
+## Machine learning pipeline & evaluation
 
-The model and the templates live in different services and languages. The model emits a string label, and Express uses that label as an object key. If either side drifts, for example after a retrain with different classes, a model trained on other columns, or a bad response, the user could get an empty or wrong plan. Both ends check the contract.
+- **8 Input Features:** `Weight`, `Height`, `BMI` (derived via `compute_bmi`), `Age` (`16–80`), `DaysPerWeek` (`3 | 4 | 5 | 6`), `Goal` (`Cut | Bulk | Maintain`), `Experience` (`Beginner | Intermediate | Advanced`), and `Equipment` (`gym | dumbbells | bodyweight`).
+- **12 Canonical Workout Plans:** `LowImpact_FatLoss`, `JointSafe_Strength`, `Calisthenics_Beginner`, `Calisthenics_Advanced`, `FullBody_Cut`, `FullBody_Bulk`, `FullBody_Maintain`, `UpperLower_Cut`, `UpperLower_Bulk`, `UpperLower_Maintain`, `PushPullLegs_Bulk`, and `PushPullLegs_Cut`.
+- **Non-Deterministic Synthetic Dataset:** 5,000 correlated profiles (`seed=42`, SHA-256 `0e9c0216b11fde2351f8c7c2446e3621e76d5cdd4056aca0008fad6ffee5cbe9`, 0 exact duplicates) labeled via interacting biometric/constraint rules with ~7% boundary noise on borderline profiles (`BMI` 28–32, `Age` 51–59, adjacent day/experience tiers), then split 80/20 stratified (`4,000` train / `1,000` test).
+- **Model Selection:** 5-fold stratified CV on the 4,000-row training split compares baselines and learned models ordered by complexity (`decision_tree < logistic_regression < random_forest < gradient_boosting`). Because `random_forest` (`0.9161`) is within `TIE_TOLERANCE = 0.005` of `gradient_boosting` (`0.9172`), parsimony selects **`RandomForestClassifier`** (`v2-random_forest-0e9c0216`).
 
-At Flask startup ([`ml-service/ml_api.py`](ml-service/ml_api.py)):
+### Candidate Model Comparison
 
-```python
-def load_model(path):
-    model = joblib.load(path)
-    expected = list(getattr(model, "feature_names_in_", []))
-    if expected != FEATURES:
-        raise ValueError(f"Model was trained on features {expected}, but the service sends {FEATURES}")
-    unknown = set(map(str, model.classes_)) - set(PLANS)
-    if unknown:
-        raise ValueError(f"Model predicts unknown plans: {sorted(unknown)}")
-    return model
-```
+| Candidate | Type | 5-Fold CV Macro-F1 | 5-Fold CV Accuracy | Held-Out Macro-F1 | Held-Out Accuracy |
+|---|---|---|---|---|---|
+| `dummy_most_frequent` | baseline | `0.0218 ± 0.0001` | `0.1505 ± 0.0006` | — | — |
+| `dummy_stratified` | baseline | `0.0756 ± 0.0132` | `0.0890 ± 0.0130` | `0.0770` | `0.0930` |
+| `rule_lookup` (`RuleBasedClassifier`) | baseline | `0.7943 ± 0.0130` | `0.7975 ± 0.0117` | `0.7891` | `0.7920` |
+| `logistic_regression` | learned | `0.8365 ± 0.0085` | `0.8308 ± 0.0102` | — | — |
+| `decision_tree` | learned | `0.8439 ± 0.0211` | `0.8498 ± 0.0200` | — | — |
+| **`random_forest` (Selected)** | learned | **`0.9161 ± 0.0084`** | **`0.9197 ± 0.0095`** | **`0.9244`** | **`0.9270`** |
+| `gradient_boosting` | learned | `0.9172 ± 0.0079` | `0.9225 ± 0.0095` | — | — |
 
-On every response in Express ([`backend/app.js`](backend/app.js)):
+### Held-Out Permutation Importance (1,000 test rows, `n_repeats=10`)
 
-```js
-const plan_name = response.data && response.data.plan;
+| Feature | Macro-F1 Drop (mean ± std) | Interpretation |
+|---|---|---|
+| `Goal` | `0.4833 ± 0.0094` | Primary split & Cut/Bulk/Maintain discriminator |
+| `DaysPerWeek` | `0.3290 ± 0.0153` | Drives FullBody (3d) vs UpperLower (4d) vs PPL (5–6d) |
+| `Equipment` | `0.2465 ± 0.0092` | Routes `bodyweight` users to Calisthenics splits |
+| `BMI` | `0.2074 ± 0.0079` | Joint-safe / low-impact override (`BMI >= 30.0`) |
+| `Experience` | `0.1559 ± 0.0108` | Separates Beginner vs Intermediate/Advanced tiers |
+| `Age` | `0.0943 ± 0.0052` | Joint-safe override (`Age >= 55` & `BMI`/`Age` interaction) |
+| `Weight` / `Height` (individual) | `-0.0011` / `-0.0014` | Signal captured directly by derived `BMI`; grouped `Weight+Height+BMI` drop is `0.2123 ± 0.0094` |
 
-// The frontend renders result.plan directly, so never pass an unknown plan through.
-if (typeof plan_name !== "string" || !Object.hasOwn(WORKOUT_PLANS, plan_name)) {
-  throw new Error(`Unexpected plan from ML service: ${JSON.stringify(plan_name)}`);
-}
-```
-
-| Situation | What happens |
-|---|---|
-| Model trained on `["Goal", "Experience"]` only | `load_model` raises; service runs with `model = None`; **`503`** (`test_model_with_wrong_feature_schema_is_rejected`) |
-| Model file corrupt or missing | Same: **`503`**, not a crash (`test_corrupt_model_file_is_controlled`, `test_missing_model_file_is_controlled`) |
-| ML returns `{"plan": "Yoga_Beginner"}` | Not an own key of `WORKOUT_PLANS` → **`500`** `Prediction failed` |
-| ML returns `{"plan": "constructor"}` | `"constructor" in WORKOUT_PLANS` is `true` through the prototype, but `Object.hasOwn` is `false` → **`500`** |
-| ML returns `{"plan": ["FatLoss_Beginner"]}` | Fails the `typeof` check → **`500`** |
-| Served model on 9 combinations × weight/height grid | Matches `rule_based_plan` everywhere (`test_served_model_matches_rule_over_input_range`) |
-
-**Why `Object.hasOwn` instead of `plan in WORKOUT_PLANS` or a truthiness check.** `WORKOUT_PLANS` is a plain object literal, so it inherits `constructor`, `toString` and similar keys. With `in`, or with `if (WORKOUT_PLANS[plan])`, the label `"constructor"` would pass, and the lookup would return the `Object` function instead of a template. `Object.hasOwn` accepts only the nine keys defined in the literal. A `Map` would also work, but the object literal is exported and compared directly in tests (`assert.deepEqual(data.workout, WORKOUT_PLANS[plan])`).
-
-**Why validate the model at load time instead of per request.** A schema mismatch is a deployment error, not a request error. Checking once at startup turns it into a clear log line and a `503` from `/health` that monitoring can see. The service does not answer every request with a confusing 400 or 500.
+Full details are documented in [`ml-service/DATASET_CARD.md`](ml-service/DATASET_CARD.md) and [`ml-service/MODEL_EVALUATION.md`](ml-service/MODEL_EVALUATION.md).
 
 ---
 
-## Deep dive: model selection on rule-generated labels
+## Dynamic nutrition & linear-programming meal optimizer
 
-The labels in `synthetic_workout_plans.csv` come from `rule_based_plan(goal, experience)`, so a perfect score is easy to get and means little on its own. The pipeline is built to pick the simplest model that reproduces the mapping and to show that weight, height and BMI add nothing.
+Implemented in [`ml-service/diet_optimizer.py`](ml-service/diet_optimizer.py) using [`ml-service/data/foods.json`](ml-service/data/foods.json):
 
-From [`ml-service/workout_ml.py`](ml-service/workout_ml.py) `select_model()`:
-
-```python
-cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=RANDOM_SEED)
-...
-best = max(results[n]["cv_macro_f1_mean"] for n in learned)
-selected = next(n for n in learned if results[n]["cv_macro_f1_mean"] >= best - TIE_TOLERANCE)
-```
-
-`learned_candidates()` is ordered from simplest to most complex, so `next(...)` returns the simplest candidate within `TIE_TOLERANCE = 0.005` of the best.
-
-| Situation | What happens |
-|---|---|
-| Every learned model that sees goal and experience scores macro-F1 1.0 in CV | Tie → `decision_tree_goal_experience` is selected (depth 4, 9 leaves) |
-| Random forest given only weight, height, BMI | CV macro-F1 0.0607, below the stratified-random baseline (0.1080) |
-| Random forest on all five features, permutation importance on the test split | Weight, Height, BMI: 0.0000 drop each; Goal 0.6699, Experience 0.6697 |
-| Weight, height and BMI shuffled together | 0.0000 drop (`grouped_numeric_permutation`) |
-| Positive control: label made to depend on BMI | Permutation importance for BMI > 0.1 (`test_permutation_importance_detects_a_relevant_numeric_feature`) |
-| Served model on 96,444 inputs across the API's full range (step 2) | 0 predictions differ from the rule (`reports/evaluation_results.json`) |
-| Held-out test, 380 rows | Accuracy and macro-F1 1.0 for the model and the rule; stratified dummy 0.0989 macro-F1 |
-
-**Why a decision tree on two features instead of a random forest on all five.** Both score 1.0, so extra features and 100 trees add size and opacity without improving accuracy. The selected tree's rules can be printed (`describe_model()` → `deployed_model.rules`) and read as the goal × experience table. The trade-off is that a lookup table would do the same job. The project uses a trained model to demonstrate a full train → evaluate → serve workflow, and `MODEL_EVALUATION.md` says so.
-
-**Why one-hot instead of integer encoding.** `Goal` has no order. `Experience` has an order, but each level maps to its own template, so `_encoder()` one-hot encodes both with fixed category lists and `handle_unknown="error"`.
+1. **BMR & TDEE:** Mifflin-St Jeor equation (`10 * weight + 6.25 * height - 5 * age + (5 if male else -161)`) multiplied by activity level (`sedentary: 1.2`, `light: 1.375`, `moderate: 1.55`, `active: 1.725`).
+2. **Calorie & Macro Targets:** `Cut` (`TDEE - 450`), `Bulk` (`TDEE + 350`), `Maintain` (`TDEE`), floored at `1200 kcal`. Protein is `2.0 g/kg` (`Cut`) or `1.8 g/kg` (`Bulk`/`Maintain`), fat is `0.8 g/kg`, and carbohydrates fill remaining calories floored at `50 g`.
+3. **Food Selection & HiGHS LP Solver:** Filters the 48-food Indian & global whole-food catalog strictly by `diet_type` (`veg`, `eggetarian`, `non_veg`), picks 2 balanced items per slot (`breakfast`, `lunch`, `snack`, `dinner`), and solves `scipy.optimize.linprog(..., method="highs")` for serving weights bounded in `50g–250g`, minimizing weighted L1 calorie and macro deviations while keeping calories within `[0.85, 1.15]` and protein `>= 0.85` of target.
+4. **Deterministic Fallback:** If `linprog` encounters an infeasible target on extreme biometrics, serving weights scale proportionally to `target_calories` and clamp to `[50g, 250g]` (`solver: "fallback"`), ensuring `/ml-predict` never fails on extreme edge inputs.
 
 ---
 
-## Security
+## Performance, caching, persistence & tracing
 
-| Concern | Implementation |
-|---|---|
-| Authentication | None. `/predict` is public, and no user data is stored. |
-| Authorization | None. There are no roles or user-owned resources. |
-| Passwords | Not applicable. |
-| Rate limiting | None. There is no limiter middleware on Express. |
-| CORS | Express: `CORS_ORIGIN` comma-separated allow-list; if unset, any origin (`*`). Flask: CORS not enabled (asserted by `test_cors_not_enabled`), and it binds to `127.0.0.1`. |
-| Input validation / injection | Three layers (React, Express, Flask) with category allow-lists and numeric range checks. Flask rejects booleans, `NaN` and `Infinity`. There is no database and no dynamic code execution. The model label is allow-listed with `Object.hasOwn`. |
-| Attack surface | Flask exposes exactly `/ml-predict`, `/health` and Flask's default `/static` route, with no training endpoints (`test_no_training_endpoints_exposed`). |
-| Privacy | Nothing is persisted. The backend logs only `error.message`, and Flask's access log records method, path and status, not request bodies. |
-| Error leakage | Express returns generic `Prediction failed` / `Internal server error` for 5xx. Stack traces go only to the server console. Unknown routes return Express's default HTML 404 page. |
-| Hardening | Limited: no `helmet`, no HTTPS config. Flask runs on its development server, which prints its own production warning. `joblib.load` unpickles the model file, so `MODEL_PATH` must point to a trusted artifact. |
-
-Flask has no CORS because only the Express backend calls it. A browser on another origin can't read its responses, and binding to `127.0.0.1` keeps it off the network. Express allows any origin when `CORS_ORIGIN` is unset, for local development. `.env.example` sets the two Vite dev origins, and `cors.test.js` verifies that unlisted origins get no `Access-Control-Allow-Origin` header.
+| Mechanism | Implementation | Operational Behavior |
+|---|---|---|
+| **SHA-256 LRU Cache** | `backend/cache.js` (`LRUCache`, max `500`, TTL `3600000 ms`) | Keys normalized 10-field inputs via sorted-key SHA-256; sets `X-Cache: HIT | MISS`; exposes `{ hits, misses, size }` on `GET /health`. |
+| **Request Tracing** | Middleware in `backend/app.js` & hooks in `ml-service/ml_api.py` | Accepts or generates `X-Request-ID` UUID, forwards it on Express → Flask `axios` calls, attaches it to responses, and emits single-line JSON logs (`request_id`, `service`, `ml_latency_ms`, `cache_status`, `status_code`). |
+| **SQLite Persistence** | `backend/db.js` (`node:sqlite` `DatabaseSync`) | Stores every prediction in `recommendations` and feedback in `plan_feedback` locally (`backend/data/recommendations.db`, git-ignored); tests use `:memory:`. |
 
 ---
 
 ## API reference
 
-### Express backend (`:3000`)
-
-| Method | Endpoint | Access | Description |
+| Method | Endpoint | Service | Description |
 |---|---|---|---|
-| `POST` | `/predict` | Public | Validate input, get the plan from the ML service, return workout and diet templates |
-| `GET` | `/health` | Public | Liveness: `{"status":"ok"}`. It does not check the ML service. |
+| `POST` | `/predict` | Express (`:3000`) | Validates 10 inputs, checks LRU cache, calls Flask on miss, persists to SQLite, returns `{ recommendationId, plan, modelVersion, workout, nutrition, diet, message }`. |
+| `POST` | `/recommendations/:id/feedback` | Express (`:3000`) | Validates `rating` (`1..5`), `difficulty` (`too_easy \| just_right \| too_hard`), and `completed_week` (`boolean`); inserts into `plan_feedback`. |
+| `GET` | `/recommendations/stats` | Express (`:3000`) | Returns `{ total_recommendations, total_feedback, average_rating, difficulty_breakdown }`. |
+| `GET` | `/health` | Express (`:3000`) | Returns `{ status: "ok", cache: { hits, misses, size } }`. |
+| `POST` | `/ml-predict` | Flask (`:5001`) | Internal endpoint validating 10 inputs and returning `{ plan, model_version, nutrition }`. |
+| `GET` | `/health` | Flask (`:5001`) | Returns `{ status: "ok", model_version }` or `503` if model loading failed. |
 
-```http
-POST /predict
-Content-Type: application/json
-
-{ "weight": 72, "height": 175, "goal": "Bulk", "experience": "Advanced" }
-```
-
-```json
-{
-  "plan": "MuscleGain_Advanced",
-  "workout": { "Day 1": "Heavy Bench Press (5×5), Weighted Dips (4×6), DB Flyes Drop Set", "...": "...", "Day 7": "Full Rest" },
-  "diet": { "Goal": "Calorie Surplus – Muscle Gain", "Calories": "~3,000–3,500 kcal/day (adjust by body weight)", "...": "..." },
-  "message": "Follow this plan consistently for 4 weeks for best results!"
-}
-```
-
-### Flask ML service (`127.0.0.1:5001`, internal)
-
-| Method | Endpoint | Access | Description |
-|---|---|---|---|
-| `POST` | `/ml-predict` | Internal (called by Express) | Same four fields → `{"plan": "<label>"}` |
-| `GET` | `/health` | Internal | `{"status":"ok"}`, or **`503`** `{"status":"error","error":"Model not loaded."}` |
-
-| Status | Meaning |
+| Status Code | Meaning |
 |---|---|
-| **`200`** | Success |
-| **`204`** | CORS preflight accepted (Express) |
-| **`400`** | Malformed JSON, non-JSON body, missing field, invalid category, non-numeric or out-of-range number |
-| **`404`** | Unknown route. Express returns its default HTML page, not JSON. |
-| **`500`** | Express: any ML-service failure (`Prediction failed`) or unexpected server error (`Internal server error`) |
-| **`503`** | Flask only: model failed to load |
-
-No auth header is used. Requests need `Content-Type: application/json`. Errors use the shape `{ "error": "<message>" }`.
+| `200` | Successful prediction, stats lookup, or health check |
+| `201` | Feedback recorded (`POST /recommendations/:id/feedback`) |
+| `204` | CORS preflight succeeded (Express) |
+| `400` | Malformed JSON, missing field, invalid category, or out-of-range / non-integer number |
+| `404` | Recommendation ID not found when submitting feedback |
+| `500` | Express: ML service unreachable, timeout, bad ML payload, or unexpected error (`{"error":"Prediction failed"}`) |
+| `503` | Flask: model missing, corrupt, or failed schema contract check (`{"error":"Model not loaded."}`) |
 
 ---
 
 ## Environment variables
 
-**Backend** (`backend/.env`, loaded by `npm start` / `npm run dev`)
+**Backend (`backend/.env`, loaded automatically by `npm start` / `npm run dev`)**
 
-| Variable | Required | Example | Purpose |
-|---|---|---|---|
-| `PORT` | No (default `3000`) | `3000` | Port the Express API listens on |
-| `ML_SERVICE_URL` | No (default `http://127.0.0.1:5001`) | `http://127.0.0.1:5001` | Base URL of the Flask service |
-| `CORS_ORIGIN` | No (unset = any origin) | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed browser origins |
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3000` | Express HTTP port |
+| `ML_SERVICE_URL` | `http://127.0.0.1:5001` | Base URL of the Flask ML & LP service |
+| `CORS_ORIGIN` | unset (allows `*`) | Comma-separated allowed browser origins (`.env.example` sets Vite `:5173` origins) |
+| `DB_PATH` | `backend/data/recommendations.db` | Local SQLite database file path (use `:memory:` for tests) |
 
-**Frontend** (`frontend/.env.local`, read by Vite at dev/build time)
+**ML Service (`ml-service/`, shell environment)**
 
-| Variable | Required | Example | Purpose |
-|---|---|---|---|
-| `VITE_API_URL` | No (default `http://127.0.0.1:3000`) | `http://127.0.0.1:3000` | Backend base URL, no trailing slash |
+| Variable | Default | Purpose |
+|---|---|---|
+| `MODEL_PATH` | `artifacts/workout_pipeline.joblib` | Trained scikit-learn pipeline artifact path |
+| `METADATA_PATH` | `artifacts/model_metadata.json` | Metadata JSON path for `model_version` |
+| `PORT` | `5001` | Flask dev server port |
 
-**ML service** (shell environment; Flask does not read a `.env` file here)
+**Frontend (`frontend/.env.local`, read by Vite)**
 
-| Variable | Required | Example | Purpose |
-|---|---|---|---|
-| `MODEL_PATH` | No (default `artifacts/workout_pipeline.joblib`) | `artifacts/workout_pipeline.joblib` | Model file to load |
-| `PORT` | No (default `5001`) | `5001` | Port when run with `python ml_api.py` |
-
-None of these are secrets, so there is nothing to generate. `.env` and `.env.*` are already in `.gitignore` (`.env.example` is kept). Never commit a real `.env`.
-
----
-
-## ML pipeline scripts
-
-```bash
-cd ml-service
-python generate_synthetic_data.py [--rows 2000] [--seed 42] [--out PATH]
-python train_model.py
-python evaluate_model.py        # run train_model.py first
-```
-
-- **Deterministic.** Seed 42 drives generation, the split, the CV folds, the models and permutation importance. `test_committed_dataset_is_reproducible_from_generator` checks that the committed CSV equals `generate()`, and `test_training_is_reproducible` checks that two training runs give identical `predict_proba`.
-- **Destructive to committed files.** `train_model.py` overwrites `artifacts/workout_pipeline.joblib` and `artifacts/model_metadata.json`, including a new `trained_at_utc`. `evaluate_model.py` overwrites `reports/evaluation_results.json`. There is no dry-run flag.
-- **Fails loudly on bad data.** `validate_dataset()` raises `DataValidationError` and lists every problem before training starts.
-- **No test-set leakage in selection.** CV runs on the training split only, and `evaluate_model.py` reads the CV results from metadata instead of re-selecting on the test split.
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_API_URL` | `http://127.0.0.1:3000` | Express API base URL (no trailing slash) |
 
 ---
 
 ## Automated tests
 
-| Suite | Runner | Runs against | Count |
+| Suite | Command | Result | What It Proves |
 |---|---|---|---|
-| ML service | `pytest` 9.1.1 | Flask test client; the committed model and dataset; training into `tmp_path` | **61 passed** |
-| Backend | `node --test` | Real Express app on an ephemeral port; an in-process fake Flask server (`http.createServer`) | **37 passed** |
-| Frontend | `eslint`, `vite build` | Static analysis and production build only; there are no component tests | lint clean, build OK |
-
-No test needs a running Flask or Express server. The ML tests retrain into temporary directories and never touch `artifacts/`.
-
-**Covered**
-
-- **Backend validation:** each missing field, invalid goal and experience, non-numeric weight, all four range boundaries, malformed JSON, non-JSON content type. Each check also asserts that no ML call was made.
-- **Backend mapping:** all 9 goal × experience combinations return the right workout template and goal-based diet; the forwarded ML request body is normalized; the response shape matches what `PlanHero`, `WorkoutList` and `DietList` read.
-- **Backend resilience:** 8 malformed or failed ML responses, plus the ML service being down, each → `500 Prediction failed`; `/health` stays up.
-- **CORS:** `*` when unset; allow-listed origin, blocked origin and preflight `204` when `CORS_ORIGIN` is set.
-- **ML API:** all 9 combinations, numeric strings, missing fields, invalid categories, booleans, arrays, `null`, `NaN`, `Infinity`, non-object bodies; missing, corrupt and wrong-schema model files → `503`; no CORS; exact route list.
-- **Data:** generator reproduces the committed CSV; 9 validation failure modes; duplicate and conflict detection; dedupe; reproducible, disjoint, stratified split.
-- **Training and evaluation:** reproducible training, joblib round trip, metadata provenance (SHA-256, seed), rule baseline coverage, sklearn compatibility of `RuleBasedClassifier`, selection of the simplest tied model, evaluation report structure, baseline comparison, feature ablation, and a positive control for permutation importance.
+| **ML Service (`pytest`)** | `cd ml-service && python -m pytest -q` | **87 passed** | `test_api.py` (46): 10-field validation, `nutrition` & `model_version` shape, `X-Request-ID` tracing, `503` model guards, no CORS, exact routes. `test_data.py` (17): 5,000-row CSV reproducibility, 12 validation failure modes, dedupe, stratified split. `test_diet_optimizer.py` (14): 48-food catalog, BMR/TDEE, `1200 kcal` floor, `linprog` `50g–250g` bounds, `veg`/`eggetarian` filtering, extreme-biometric fallback. `test_training.py` (10): reproducibility, joblib round-trip, `random_forest` parsimony selection, held-out permutation importance & sweeps. |
+| **Backend (`node:test`)** | `cd backend && npm test` | **62 passed** | `app.test.js` (58): 10-field validation, all 12 × 7-day plan mappings, SHA-256 LRU hit/miss/eviction/TTL, SQLite persistence, feedback `201/400/404`, `/recommendations/stats`, `X-Request-ID` forwarding, ML failure resilience. `cors.test.js` (3): origin allow/block/preflight. `ml-unavailable.test.js` (1): closed ML port → `500`, `/health` stays `200`. |
+| **Frontend (`eslint` + `vite build`)** | `cd frontend && npm run lint && npm run build` | **0 lint errors, clean build** | ESLint flat config (`react-hooks`, `react-refresh`) passes with 0 errors; Vite 8 builds 39 modules cleanly (`dist/`). |
 
 ---
 
 ## Design decisions
 
-- **Three services (React, Express, Flask) instead of one.** The ML code stays in Python with scikit-learn, and the web API stays in Node. The trade-off is three processes to run locally and an extra network hop with its own failure modes.
-- **Train offline, serve a frozen artifact.** `ml_api.py` only loads and predicts, and a test pins its route list. Retraining is a manual script run plus a commit of the new artifact.
-- **Validate at every boundary.** Each service rejects bad input on its own, so neither the backend nor the ML service trusts its caller. The cost is duplication: the 20–300 kg and 100–250 cm limits are written in `workout_ml.py`, `app.js` and `WorkoutForm.jsx`, and nothing but tests keeps them in sync.
-- **Diet chosen by goal, not by the model.** The diet has 3 templates keyed on a field the user picks directly, so a model adds nothing there. The trade-off is that diet content never reflects weight or height. The calorie text says "adjust by body weight", but nothing computes it.
-- **Keep Flask running when the model can't load.** A `503` on `/health` with a logged cause is easier to diagnose than a crash loop. The process looks alive, though, so a supervisor has to check `/health` rather than just the process.
-- **Collapse all ML failures to `500 Prediction failed`.** Internal errors never leak to the browser. The trade-off is that a Flask `503` (model not loaded) and a Flask `400` both look the same to the user.
-- **Templates as constants in `app.js`.** No database or CMS to run. Changing exercise or meal text needs a code change and restart.
-- **Commit the dataset and model, and pin scikit-learn.** The app runs right after clone without training, and `.gitattributes` keeps the CSV hash stable across OSes. The trade-off is a binary file in git, and the model must be retrained if scikit-learn is upgraded.
+- **Three decoupled services (`React`, `Express`, `Flask`):** Keeps scikit-learn and SciPy in Python while isolating HTTP caching, SQLite persistence, and API gateway concerns in Node.js, at the cost of running three local processes and validating inputs at each boundary.
+- **`RandomForestClassifier` via pre-declared `TIE_TOLERANCE = 0.005`:** Parallel bagging (`0.9161` CV macro-F1) ties sequential `GradientBoostingClassifier` (`0.9172`) within tolerance and generalizes slightly better on the untouched held-out set (`0.9244` vs `0.9160` macro-F1) with fewer sensitive hyperparameters.
+- **Synthetic data + SQLite feedback loop:** Because no real-world coached outcome dataset exists yet, the 5,000-row dataset tests a realistic noisy classification boundary (~7% label flips) while `recommendations` and `plan_feedback` establish the schema needed to collect real adherence signals later.
+- **Built-in `node:sqlite`:** Provides zero-dependency ACID persistence using Node 22+'s native SQLite bindings without requiring a separate database daemon or native C++ compilation.
+- **LP optimization with deterministic fallback:** Using `scipy.optimize.linprog` (`highs`) satisfies calorie and macro constraints analytically within `50g–250g` serving bounds, while proportional clamping ensures extreme user inputs never cause a `500` error.
+- **`Object.hasOwn(WORKOUT_PLANS, planName)` allow-list:** Prevents prototype-chain keys (such as `"constructor"`) or unexpected model strings from indexing into `WORKOUT_PLANS`.
 
 ---
 
 ## Future improvements
 
-- Return JSON for unknown routes in Express (a catch-all 404 handler) instead of the default HTML page.
-- Map ML-service unavailability to `502`/`503` instead of `500`, and make backend `/health` report ML reachability.
-- Load the weight and height limits from one shared source, or add a cross-service contract test, so the three copies can't drift.
-- Add frontend component tests (none exist), and pass `min`/`max`/`step` to `InputField`, which already supports them.
-- Run Flask under a production WSGI server, and add a Dockerfile/compose file and a CI workflow for the three suites (none exist now).
-- Add rate limiting and security headers to Express before any public deployment.
-- Replace the synthetic, rule-labelled dataset with real data whose outcomes aren't determined by the inputs. Until then, weight, height and BMI have no effect on the plan.
-- Compute calorie targets from body measurements instead of fixed text ranges. This would need inputs the form doesn't collect, such as age, sex and activity level.
-- `PlanHero` shows the plan name twice (heading and badge). The badge could show something else, such as the goal.
+- Retrain the workout classifier on anonymized real user adherence and `plan_feedback` outcomes collected via SQLite.
+- Add React component and integration tests (e.g., Vitest + Testing Library) covering `WorkoutForm`, `ResultsSkeleton`, `FeedbackCard`, and `LegalModal`.
+- Add a JSON 404 catch-all handler and rate-limiting / `helmet` middleware in Express before any non-local deployment.
+- Serve Flask behind a production WSGI server (e.g., Gunicorn / Waitress) and add CI workflows for all three test suites.
 
 ---
 
-**Mohammed Saqhib Uddin Khan** — [GitHub](https://github.com/mosaqhibkhan) · [LinkedIn](https://www.linkedin.com/in/mohammed-saqhib-uddin-khan-66aa1a354)
+**Mohammed Saqhib Uddin Khan** — Information Science and Engineering Student ·
+[GitHub](https://github.com/mosaqhibkhan) ·
+[LinkedIn](https://www.linkedin.com/in/mohammed-saqhib-uddin-khan)

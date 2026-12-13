@@ -23,3 +23,27 @@ export async function getWorkoutPlan(formData) {
 
   return data;
 }
+
+export async function submitPlanFeedback(recommendationId, feedbackData) {
+  let response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/recommendations/${recommendationId}/feedback`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(feedbackData),
+    });
+  } catch {
+    throw new Error("Could not reach the server to submit feedback.");
+  }
+
+  const data = await response.json().catch(() => null);
+
+  if (!response.ok || !data) {
+    throw new Error(data?.error || "Failed to submit feedback.");
+  }
+
+  return data;
+}

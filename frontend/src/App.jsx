@@ -1,27 +1,19 @@
 import Header from "./components/layout/Header";
+import Footer from "./components/layout/Footer";
 import WorkoutForm from "./components/features/workout/WorkoutForm";
 
 function App() {
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#0a0a0f] text-white">
-
-      {/* Background Glow */}
-      <div className="pointer-events-none fixed inset-0 -z-10">
-
-        <div className="absolute right-0 top-0 h-[500px] w-[500px] rounded-full bg-lime-300/5 blur-3xl"></div>
-
-        <div className="absolute bottom-0 left-0 h-[500px] w-[500px] rounded-full bg-cyan-400/5 blur-3xl"></div>
-
-      </div>
-
-      <div className="mx-auto max-w-5xl px-6 py-12">
-
+    <div className="flex min-h-screen flex-col bg-[#F5F3EE] text-[#161616]">
+      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col px-5 py-10 sm:px-8 sm:py-12">
         <Header />
 
-        <WorkoutForm />
+        <main className="flex-1">
+          <WorkoutForm />
+        </main>
 
+        <Footer />
       </div>
-
     </div>
   );
 }
